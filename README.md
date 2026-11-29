@@ -2,41 +2,37 @@
 
 **Hephzibah Behulah · HB Elektroniker**
 
-AdigunCabinLighting is production-oriented cabin lighting design software, beginning with an offline RGBW simulator. It is intended for an airline engineering context; real device control is not part of this first software release.
+AdigunCabinLighting is a browser-based RGBW cabin lighting design simulator.
 
-## Current implementation
+## Production
 
-- / is the public product entry page.
-- /studio is the responsive Cabin Studio with an interactive, illustrative 2D cabin zone map, independent RGBW values, master intensity, editable fades, six editable scene definitions, deterministic timeline interpolation/playback, keyframes, undo/redo, local browser persistence, and validated versioned JSON import/export.
-- The app defaults to SIMULATION · OFFLINE · NO HARDWARE CONNECTED. The Studio has no physical I/O, gateway connection, hardware telemetry, Adigun BOT runtime, OEM adapter, or aircraft connection; no certification claim is made.
-- A separate local simulation gateway is included for development and integration. It has no hardware adapter or physical output, is not connected to the Studio, and is not hosted by GitHub Pages. See [docs/GATEWAY.md](docs/GATEWAY.md).
-- Local drafts use browser localStorage on the current browser profile. Export scene files for backup or transfer.
+- [Landing page](https://adiguncabinlighting.hephzibahbehulah.com/) offers six lighting previews, an interactive lighting challenge, and entry points to Studio and account sign-in.
+- [Cabin Studio](https://adiguncabinlighting.hephzibahbehulah.com/studio/) provides 16 editable mood presets, interactive 2D and 3D views, per-zone RGBW controls, timeline interpolation and playback, undo/redo, and browser-local projects. It supports versioned scene import/export, engineering preflight export, and scenario package import.
+- The browser bundles 29 cabin meshes (23 generic aircraft and six airline layouts), plus a separate image-derived VVIP visualization. The scene engine defines 17 zone IDs. The selected cabin determines which controls are available. Emergency and exit settings are independent of decorative moods.
+- The landing page and Studio expose English, German, Yoruba, and Nigerian Pidgin. Some Studio strings remain English, and native-speaker review is pending.
+- Projects are browser-local. Optional mood, welcome, and tour audio uses IndexedDB. The separately hosted account endpoint handles sign-in and does not synchronize scenes.
 
-The cabin drawing is an illustrative zone model, not an aircraft layout fit, lighting performance calculation, or physical irradiance model. Engineering validation for any specific aircraft, fixture, or controller remains out of scope.
+Studio operates in **SIMULATION · OFFLINE · NO HARDWARE CONNECTED**. Cabin data combines sourced references with documented authored geometry. See [fixture coverage](docs/FIXTURE_DATA_REGISTER.md) and [cabin provenance](docs/CABIN_DATA_PROVENANCE.md).
 
-## Run locally
+## Develop and verify
 
-Requires Node.js 22 or newer.
+Use Node.js 22 and the npm lockfile.
 
-    npm ci
-    npm run dev
+```sh
+npm ci
+npm run dev
+npm run lint
+npm run typecheck
+npm test
+node --test cloudflare/account.test.mjs scripts/check-static-release.test.mjs
+npm run build
+node scripts/check-static-release.mjs dist
+npx playwright install chromium
+npm run test:e2e
+```
 
-Open the local URL printed by Vite. The simulator itself makes no server or hardware connection.
-
-To start the separate local simulation gateway, generate a local `ADIGUN_GATEWAY_TOKEN` and run `npm run gateway:start`. It listens on `127.0.0.1`; see [docs/GATEWAY.md](docs/GATEWAY.md) for the API and [docs/GATEWAY_OPERATIONS.md](docs/GATEWAY_OPERATIONS.md) for safe token generation and rotation.
-
-## Verify
-
-    npm run lint
-    npm run typecheck
-    npm run test
-    npm run build
-    npx playwright install chromium
-    npm run test:e2e
+The [local simulation gateway](docs/GATEWAY.md), [operator tools](docs/OPERATOR_WORKFLOWS.md), [bench firmware](firmware/bench-controller/README.md), and [OEM SDK contract](packages/oem-sdk/README.md) have separate entry points and verification requirements.
 
 ## Release
 
-The owner-approved first release is limited to the product entry page plus the functional offline Studio. The build emits a direct `/studio/` route, preserves the custom domain in `CNAME`, and provides a `404.html` SPA fallback. The deployment workflow publishes those static files to GitHub Pages. The public domain is not considered deployed until its URL and Studio interactions have been checked after the workflow succeeds.
-
-Read AGENTS.md, docs/ACTIVE_GOAL.md, docs/UI_FIRST_RELEASE_GATE.md, and docs/CODEX_MASTER_PROMPT.md before making product changes.
-
+The [release record](docs/RELEASE_STATUS.md) identifies the production Worker, GitHub Pages workflow, and published checks. See [AGENTS.md](AGENTS.md), the [build directive](docs/CODEX_MASTER_PROMPT.md), and the [approved UI baseline](docs/APPROVED_UI_BASELINE.md) before changing the product.

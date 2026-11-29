@@ -1,6 +1,6 @@
 # CODEX MASTER BUILD DIRECTIVE — AdigunCabinLighting
 
-> **OWNER-APPROVED ORDER CHANGE — READ FIRST (2026-11-12):** [UI FIRST RELEASE & APPROVAL GATE](UI_FIRST_RELEASE_GATE.md) overrides the earlier Phase A/B starting order in this prompt. Codex's first job is to **build the actual landing page and functioning cabin simulator Studio, test it, merge, deploy to the existing public product domain and verify the website**. The owner authorizes this first release and the instruction merge. **Then STOP for explicit owner visual acceptance; do not build AI, gateway or hardware firmware until accepted.** After approval, freeze the exact approved UI design and prevent unrequested redesigns. Keep all safety/airworthiness gates below in force.
+> The landing page and Studio have shipped and received owner visual approval. Use the [release record](RELEASE_STATUS.md) for deployed capabilities. Sections below define the roadmap and acceptance criteria. Preserve the [approved interface](APPROVED_UI_BASELINE.md) and simulation boundaries.
 
 **Product:** AdigunCabinLighting · **Division:** HB Elektroniker · **Owner:** Hephzibah Behulah HQ  
 **Document:** ACL-PRD-001 v0.1 · **Date:** 2026-11-12 · **Status:** Engineering specification / implementation directive, NOT certified aircraft equipment
@@ -258,12 +258,12 @@ Create: system boundary & intended function; safety hazard list; functional haza
 
 Definition of Done for each feature = code + tests + user documentation + verified demo steps + mode/source labeling + accessible errors + update of requirements trace. A mock image, placeholder service or fake sensor does not meet DoD.
 
-## 10. Detailed sequenced execution plan for Codex (do the work, do not merely produce plans)
+## 10. Implementation roadmap and release checks
 
 **Phase A — Repository foundation**
 1. Inspect current `main`, status, default branch, CNAME and existing work. Do not delete unrelated files. Read canonical standards and pin their commit refs in local `docs/standards-baseline.md`.
 2. Add `AGENTS.md` (product rules), `product.config.json` based on universal schema, architecture ADRs, threat model, hardware safety gates, traceability IDs, no-secrets convention, CI.
-3. Bootstrap strict monorepo and checked commands `pnpm install`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`; document environment. Preserve existing CNAME.
+3. Use `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`; document environment. Preserve existing CNAME.
 4. Choose deployment approach: static public simulator (same existing hostname after authorized merge/deploy), local gateway independently installed on engineer host. Do not use GitHub Pages as an aircraft control server.
 
 **Phase B — First genuinely running software**
@@ -288,7 +288,7 @@ Definition of Done for each feature = code + tests + user documentation + verifi
 17. Provide traceability from REQ identifiers to files and tests. Fix failures; do not mute tests. Demo the offline simulator end-to-end and the bench mode only if real connected.
 18. Work in dedicated branches and open scoped PRs. No merge to main or deployment without authorization per global policy. After authorized deployment, verify actual URL via browser, HTTPS, console and critical scene flow. Report not-tested limits.
 
-Codex must **start implementing Phase A/B**, not stop after emitting a concept image or README. Keep an incremental vertical slice runnable at every checkpoint. No invented API keys, mock “LIVE” badges, inactive buttons, blank production root, or TODO-only hardware source.
+Keep the existing simulator runnable at every checkpoint and use the release record to distinguish shipped capabilities from future work.
 
 ## 11. Acceptance IDs and minimum end-to-end narratives
 

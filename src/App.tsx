@@ -598,13 +598,11 @@ function Landing() {
         <span><strong>HEPHZIBAH BEHULAH</strong><small>Faith · Innovation · Intelligence · Leadership</small></span>
       </div>
       <nav className="landing-footer-links" aria-label={text.companyLinks}>
-        <a href="mailto:isaacadigunoluwole@gmail.com">{text.contact}</a>
         <a href="https://hephzibahbehulah.com/" target="_blank" rel="noopener noreferrer">{text.website}</a>
         <a href="https://www.facebook.com/Hephzibahbehulah/" target="_blank" rel="noopener noreferrer">Facebook</a>
         <a href="https://x.com/HephzibaBehulah" target="_blank" rel="noopener noreferrer">X</a>
         <a href="https://www.instagram.com/hephzibahbehulah/" target="_blank" rel="noopener noreferrer">Instagram</a>
         <a href="https://www.tiktok.com/@hephzibahbhehulah" target="_blank" rel="noopener noreferrer">TikTok</a>
-        <a href="https://www.linkedin.com/in/isaacoluwoleadigun/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
       </nav>
       <span className="landing-footer-copyright">© 2026 HEPHZIBAH BEHULAH</span>
     </footer>
