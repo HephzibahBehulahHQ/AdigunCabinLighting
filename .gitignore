@@ -9,3 +9,26 @@ artifacts/
 *.tsbuildinfo
 
 .wrangler/
+
+# Local credentials, configuration, and generated tooling files
+.env
+.env.*
+!.env.example
+!.env.sample
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.log
+*.tmp
+*.bak
+.eslintcache
+.vite/
+__pycache__/
+*.pyc
+Thumbs.db
+.DS_Store
+/githubrepo.txt

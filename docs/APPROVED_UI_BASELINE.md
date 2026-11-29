@@ -2,9 +2,9 @@
 
 **Owner direction:** On 2026-11-13, the owner confirmed that the Cabin Studio interface is locked and must not be rearranged.
 
-**Production baseline:** <https://adiguncabinlighting.hephzibahbehulah.com/studio/>  
-**Release revision:** `962c7c2717f451f245b6e77647fe8ed8d080d01c`  
-**Pages deployment:** [GitHub Pages run 43356997937](https://github.com/HephzibahBehulahHQ/AdigunCabinLighting/actions/runs/43356997937)
+**Production baseline:** <https://adiguncabinlighting.hephzibahbehulah.com/studio/>
+**Original approved reference revision:** `962c7c2717f451f245b6e77647fe8ed8d080d01c`
+**Original reference deployment:** [GitHub Pages run 43356997937](https://github.com/HephzibahBehulahHQ/AdigunCabinLighting/actions/runs/43356997937)
 
 ## Fixed composition
 

@@ -1,10 +1,6 @@
-# ACL-UI-FIRST-001 — MANDATORY FIRST RELEASE & DESIGN APPROVAL GATE
-**Status:** Owner-approved implementation sequence, issued 2026-11-12. **Highest precedence within this product roadmap**; retain safety and global AI policy requirements.
+# UI baseline and release acceptance
 
-## DO THIS FIRST, BEFORE ANY OTHER PRODUCT BUILD
-Codex must FIRST **design, implement, test, merge, deploy and verify the actual AdigunCabinLighting landing page and interactive studio interface**. It is unacceptable to spend the first iteration on firmware, gateway, OEM SDK, cloud accounts, AI backend, extra planning documents or unrelated components. The first deliverable is the visible **production website** a real customer can open at `https://adiguncabinlighting.hephzibahbehulah.com/` and approve.
-
-This order overrides the previous Phase A/B sequencing in `docs/CODEX_MASTER_PROMPT.md`: Phase 0 is now **the landing page + functional studio + production website release**. Complete only minimal support infrastructure required for this deliverable (framework, actual simulation engine, automated tests, asset handling and hosting). Once shipped, STOP and obtain the owner's explicit **visual/UI acceptance** before continuing the remainder of the software/hardware roadmap. Do not interpret full implementation/deployment permission as permission to proceed past this approval gate.
+The landing page and Studio have shipped and received owner visual approval. Preserve their approved composition. Apply the following acceptance checks to changes affecting either public route.
 
 ## 1. First delivery must include TWO real routes
 

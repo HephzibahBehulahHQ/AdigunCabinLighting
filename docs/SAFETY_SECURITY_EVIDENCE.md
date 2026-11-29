@@ -5,7 +5,7 @@
 
 ## 1. System boundary and intended use
 
-The deployed web app is a browser-based, offline lighting-scene editor and visual simulator. A separate optional Node process can preview a validated scene locally. The gateway binds to `127.0.0.1`, authenticates each route with a bearer token, accepts only loopback `Host` values, and returns deterministic simulation results. The gateway has no device transport, telemetry input, actuator route, physical output, or aircraft connection. GitHub Pages hosts the static app and documentation only; it does not run the gateway.
+The deployed web app is a browser-based, offline lighting-scene editor and visual simulator. A separate optional Node process can preview a validated scene locally. The gateway binds to `127.0.0.1`, authenticates each route with a bearer token, accepts only loopback `Host` values, and returns deterministic simulation results. The gateway has no device transport, telemetry input, actuator route, physical output, or aircraft connection. The production Cloudflare Worker hosts the app and account endpoint. GitHub Pages publishes only the static build. The gateway runs separately on a local host.
 
 **Intended use:** author, save, import/export, and visually review illustrative cabin RGBW scene timelines. The scene engine is not an irradiance calculation, fixture specification, hardware interface, or operational cabin control system.
 
