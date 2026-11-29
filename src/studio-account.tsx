@@ -1,5 +1,5 @@
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 type Mode = 'sign-in' | 'register' | 'reset-password';
 type Guest = 'checking' | 'active' | 'expired' | 'unavailable';
@@ -64,6 +64,8 @@ export function useStudioAccess() {
 export function CabinAccount({
   access, close,
 }: { access: ReturnType<typeof useStudioAccess>; close: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
   const [mode, setMode] = useState<Mode>('sign-in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -107,7 +109,7 @@ export function CabinAccount({
 
   return <div className="cabin-account-backdrop">
     <section className="cabin-account" role="dialog" aria-modal="true" aria-labelledby="cabin-account-heading">
-      <h2 id="cabin-account-heading">CabinLighting account</h2>
+      <h2 ref={heading} id="cabin-account-heading" tabIndex={-1}>CabinLighting account</h2>
       <p>{access.locked ? access.guest === 'expired' ? 'Your four-minute Studio trial has ended.' : access.guest === 'unavailable' ? 'Could not verify guest access.' : 'Checking Studio access…' : 'Use your CabinLighting password and an email code to sign in.'}</p>
       {access.guest === 'unavailable' && <button className="button button-outline" onClick={access.retryGuest}>Retry Studio access</button>}
       {access.signedIn ? <button className="button button-outline" onClick={() => { access.setSignedIn(false); close(); }}>Sign out</button> :

@@ -1,6 +1,27 @@
 
 import { expect, test } from './account-fixture';
 
+test('visible account icons open the sign-in form on mobile and in Studio', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto('/');
+  const link = page.getByRole('link', { name: 'CabinLighting account' });
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 430, height: 844 });
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await link.press('Enter');
+  const account = page.getByRole('dialog', { name: 'CabinLighting account' });
+  await expect(account.getByRole('heading')).toBeFocused();
+  await expect(account.getByLabel('Email', { exact: true })).toBeVisible();
+  await account.getByRole('button', { name: 'Close', exact: true }).click();
+  const icon = page.getByRole('button', { name: 'CabinLighting account' });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect(icon).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 430, height: 844 });
+  await expect(icon).toBeInViewport({ ratio: 1 });
+  await icon.click();
+  await expect(account.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+});
+
 test('Studio locks when guest time expires and requires a fresh sign-in code', async ({ page }) => {
   let mode: string | undefined;
   let registered = false;
