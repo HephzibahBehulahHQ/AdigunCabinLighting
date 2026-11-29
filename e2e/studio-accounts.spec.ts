@@ -2,10 +2,12 @@
 import { expect, test } from './account-fixture';
 
 test('visible account icons open the sign-in form on mobile and in Studio', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 320, height: 844 });
   await page.goto('/');
   const link = page.getByRole('link', { name: 'CabinLighting account' });
-  await expect(link).toBeInViewport();
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 430, height: 844 });
+  await expect(link).toBeInViewport({ ratio: 1 });
   await link.press('Enter');
   const account = page.getByRole('dialog', { name: 'CabinLighting account' });
   await expect(account.getByRole('heading')).toBeFocused();

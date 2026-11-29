@@ -7,9 +7,10 @@
 .cabin-account-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 10px; }
 .landing-nav .landing-account { flex: none; margin-inline-start: 8px; color: #eaf4ff; border: 1px solid #50718b; }
 .landing-nav .landing-account:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
-@media (max-width: 420px) {
+@media (max-width: 520px) {
+  .landing-nav:has(.landing-account) { padding-inline: 10px; }
   .landing-nav:has(.landing-account) .nav-cta { display: none; }
-  .landing-nav:has(.landing-account) .landing-locale { max-width: 70px; }
+  .landing-nav:has(.landing-account) .landing-locale { max-width: 65px; }
   .landing-nav:has(.landing-account) .brand-company-logo { width: clamp(48px, 18vw, 76px); }
   .landing-nav:has(.landing-account) .brand { gap: 7px; }
 }
