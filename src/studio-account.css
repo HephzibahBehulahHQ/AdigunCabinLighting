@@ -14,3 +14,6 @@
   .landing-nav:has(.landing-account) .brand-company-logo { width: clamp(48px, 18vw, 76px); }
   .landing-nav:has(.landing-account) .brand { gap: 7px; }
 }
+@media (max-width: 360px) {
+  .studio-topbar .top-save, .studio-topbar .top-export { display: none; }
+}

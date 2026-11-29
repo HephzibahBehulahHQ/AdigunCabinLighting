@@ -14,7 +14,10 @@ test('visible account icons open the sign-in form on mobile and in Studio', asyn
   await expect(account.getByLabel('Email', { exact: true })).toBeVisible();
   await account.getByRole('button', { name: 'Close', exact: true }).click();
   const icon = page.getByRole('button', { name: 'CabinLighting account' });
-  await expect(icon).toBeInViewport();
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect(icon).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 430, height: 844 });
+  await expect(icon).toBeInViewport({ ratio: 1 });
   await icon.click();
   await expect(account.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
 });
