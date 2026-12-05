@@ -545,6 +545,8 @@ test('A330-300 reference loads source-backed dimensions and its derived 300-seat
 });
 
 test('engineering preflight export includes source evidence, fixture gaps, and scene changes', async ({ page }) => {
+  // Include complete software WebGL reference rendering before exercising the export.
+  test.setTimeout(90_000);
   await page.goto('/studio');
   await page.getByRole('button', { name: 'Change cabin' }).click();
   await page.getByLabel('Cabin layout').selectOption('a350900');
