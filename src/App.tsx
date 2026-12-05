@@ -1,3 +1,5 @@
+import {CabinCopilot} from './CabinCopilot';
+import {validateCabinDraft} from './cabin-copilot';
 import { CabinAccount, useStudioAccess } from './studio-account';
 import './studio-account.css';
 import { LANDING_CHALLENGE_COPY } from './landing-challenge-copy';
@@ -1328,6 +1330,12 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
     </div>
     <input ref={importRef} type="file" accept="application/json,.json" className="visually-hidden" aria-label={t('importVersionedScene')} onChange={(e) => void importScene(e.target.files?.[0])} />
     <input ref={scenarioImportRef} type="file" accept="application/json,.json" className="visually-hidden" aria-label={t('importScenarioJson')} onChange={(e) => void importScenario(e.target.files?.[0])} />
+    <CabinCopilot zones={inspectorZones} context={projectId+activeSceneId+JSON.stringify(zones)} sceneName={scene.name} locale={locale} blocked={blocked} onSelect={setSelected} onApply={(draft)=>{
+      if(blocked)throw Error('Open an authorized Studio session first.');
+      validateCabinDraft(draft,zones);snapshot();setRedo([]);setPlaying(false);
+      setZones(previous=>previous.map(zone=>zone.id===draft.zoneId?{...zone,rgbw:{...draft.after}}:zone));
+      fadeZoneTo(draft.zoneId,draft.after,zones.find(zone=>zone.id===draft.zoneId)?.fadeSeconds??0);
+    }}/>
     {notice && <div className="toast" role="status"><Check size={15} />{notice}<button aria-label={t('dismissNotice')} onClick={() => setNotice('')}><X size={14} /></button></div>}
   </main>;
 }

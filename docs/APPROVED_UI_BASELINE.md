@@ -26,3 +26,7 @@ The UI suite covers desktop sizes 1280×720, 1366×768, 1440×900 and 1920×1080
 ## Live landing and Studio approval
 
 On 21 November 2026, the owner approved the visuals of the live landing page and Studio after PR #91 deployed. The aircraft simulation work preserves those approved panels, controls, and navigation. Lighting geometry and material response can be refined within the existing viewer.
+
+## Owner-requested product copilot, 5 December 2026
+
+The owner authorized a product-specific copilot. It is an on-demand floating control and does not rearrange the locked Studio. Its local commands inspect real visible cabin zones, select a zone, and prepare explicit RGBW drafts. Every change needs review and confirmation against the same project/scene state. No aircraft or bench-control interface is invoked. Emergency and exit lighting remain outside its editable scope.
