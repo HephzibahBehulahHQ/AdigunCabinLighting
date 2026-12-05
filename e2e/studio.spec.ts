@@ -495,6 +495,8 @@ test('owner image-derived VVIP cabin profile switches the matching seat and wind
 });
 
 test('A350-900 reference loads source-backed cabin dimensions and the derived 315-seat plan', async ({ page }) => {
+  // Software WebGL must build and render the complete reference cabin before assertions.
+  test.setTimeout(90_000);
   await page.goto('/studio');
   await page.getByRole('button', { name: 'Change cabin' }).click();
   await page.getByLabel('Cabin layout').selectOption('a350900');
@@ -518,6 +520,8 @@ test('A350-900 reference loads source-backed cabin dimensions and the derived 31
 });
 
 test('A330-300 reference loads source-backed dimensions and its derived 300-seat plan', async ({ page }) => {
+  // Software WebGL must build and render the complete reference cabin before assertions.
+  test.setTimeout(90_000);
   await page.goto('/studio');
   await page.getByRole('button', { name: 'Change cabin' }).click();
   await page.getByLabel('Cabin layout').selectOption('a330300');
@@ -541,6 +545,8 @@ test('A330-300 reference loads source-backed dimensions and its derived 300-seat
 });
 
 test('engineering preflight export includes source evidence, fixture gaps, and scene changes', async ({ page }) => {
+  // Include complete software WebGL reference rendering before exercising the export.
+  test.setTimeout(90_000);
   await page.goto('/studio');
   await page.getByRole('button', { name: 'Change cabin' }).click();
   await page.getByLabel('Cabin layout').selectOption('a350900');

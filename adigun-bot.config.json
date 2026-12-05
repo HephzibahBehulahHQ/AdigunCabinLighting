@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "productId": "adiguncabinlighting",
+  "displayName": "AdigunCabinLighting",
+  "division": "Elektroniker",
+  "runtimeScope": "this-product-only",
+  "taskLanguage": "en",
+  "contextProviders": [
+    "visible simulated cabin zones and stored RGBW scene values"
+  ],
+  "supportedContentTypes": [
+    "text/plain"
+  ],
+  "cloudGeneration": false,
+  "tools": [
+    {
+      "id": "summary",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "string"
+      },
+      "requiresConfirmation": false
+    },
+    {
+      "id": "list-zones",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "string"
+      },
+      "requiresConfirmation": false
+    },
+    {
+      "id": "select-zone",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "string"
+      },
+      "requiresConfirmation": false
+    },
+    {
+      "id": "preview-rgbw-draft",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "string"
+      },
+      "requiresConfirmation": false
+    },
+    {
+      "id": "apply-reviewed-draft",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "string"
+      },
+      "requiresConfirmation": true
+    }
+  ],
+  "safetyRules": [
+    "No arbitrary executable model output.",
+    "No privileged account actions or cross-product state access.",
+    "No success receipt without an implemented native action or observed state.",
+    "Simulation only; no aircraft or bench hardware connection.",
+    "Emergency/exit zones are not editable by the copilot.",
+    "Reject stale project/scene drafts."
+  ],
+  "persistence": "Use the host application’s existing native persistence and history only."
+}

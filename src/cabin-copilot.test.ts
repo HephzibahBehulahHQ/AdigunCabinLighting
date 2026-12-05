@@ -1,0 +1,5 @@
+import {describe,it,expect} from 'vitest';import {makeDefaultZones} from './scene-engine';import {draftCabinZone,validateCabinDraft} from './cabin-copilot';
+describe('cabin simulation copilot',()=>{
+ it('prepares an explicit reviewable RGBW proposal without changing the model',()=>{const zones=makeDefaultZones(),before=JSON.stringify(zones);const draft=draftCabinZone('draft windows 20 30 40 10',zones)!;expect(draft.after).toEqual({r:20,g:30,b:40,w:10});expect(JSON.stringify(zones)).toBe(before);expect(()=>validateCabinDraft(draft,zones)).not.toThrow();});
+ it('rejects stale drafts, invalid channels and emergency/exit changes',()=>{const zones=makeDefaultZones(),draft=draftCabinZone('draft windows 20 30 40 10',zones)!;zones.find(z=>z.id==='windows')!.rgbw.r+=1;expect(()=>validateCabinDraft(draft,zones)).toThrow(/changed/);for(const q of ['draft emergency 0 0 0 0','draft exit 0 0 0 0','draft windows 101 0 0 0'])expect(()=>draftCabinZone(q,zones)).toThrow();expect(draftCabinZone('connect aircraft',zones)).toBeNull();});
+});
