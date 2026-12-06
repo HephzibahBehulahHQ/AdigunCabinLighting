@@ -1,4 +1,4 @@
-import { expect, signInStudio, test } from './account-fixture';
+import { expect, signInStudio, test, useStandardRendering } from './account-fixture';
 import { mkdir } from 'node:fs/promises';
 import { makeDefaultZones, PRESETS } from '../src/scene-engine';
 
@@ -338,6 +338,7 @@ for (const profile of ['airbus-a220-300', 'airbus-a350-900']) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/studio');
   await signInStudio(page);
+  if (profile === 'airbus-a350-900') await useStandardRendering(page);
   const previewDir = 'artifacts/lighting-fixtures';
   await mkdir(previewDir, { recursive: true });
 

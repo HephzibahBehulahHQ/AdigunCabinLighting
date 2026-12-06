@@ -38,3 +38,11 @@ export async function signInStudio(page: Page) {
   await expect(account).toBeHidden();
   await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert', '');
 }
+
+// Functional editing cases can use the existing standard-rendering control on
+// software-only CI. Other visual/camera cases retain the default HQ 4K mode.
+export async function useStandardRendering(page: Page) {
+  const quality = page.getByRole('button', { name: 'High quality 4K capture mode', exact: true });
+  if (await quality.getAttribute('aria-pressed') === 'true') await quality.click();
+  await expect(quality).toHaveAttribute('aria-pressed', 'false');
+}

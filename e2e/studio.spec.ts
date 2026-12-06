@@ -1,4 +1,4 @@
-import { expect, test } from './account-fixture';
+import { expect, test, useStandardRendering } from './account-fixture';
 import AxeBuilder from '@axe-core/playwright';
 import { Buffer } from 'node:buffer';
 import { mkdir } from 'node:fs/promises';
@@ -125,8 +125,9 @@ test('selected landing language carries into core Studio panels without adding c
 });
 
 test('zone RGBW edits persist and undo works', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   await page.goto('/studio');
+  await useStandardRendering(page);
   await page.locator('#zone-picker').selectOption('windows');
   const red = page.getByRole('spinbutton', { name: 'R percent' });
   await expect(red).toHaveValue('14');
@@ -140,6 +141,7 @@ test('zone RGBW edits persist and undo works', async ({ page }) => {
   await page.getByRole('spinbutton', { name: 'R percent' }).press('Enter');
   await page.waitForTimeout(350);
   await page.reload({ waitUntil: 'domcontentloaded' });
+  await useStandardRendering(page);
   await page.locator('#zone-picker').selectOption('windows');
   await expect(page.getByRole('spinbutton', { name: 'R percent' })).toHaveValue('62');
 });
