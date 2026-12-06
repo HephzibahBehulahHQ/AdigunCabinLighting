@@ -12,7 +12,7 @@ Scope is limited to the landing functions in `src/App.tsx`, landing copy, a new 
 
 Tests and release status must be recorded with their actual final results before publication. No AI service, GitHub workflow, merge or deployment is required to exercise this local revision.
 
-## Local verification
+## Initial local verification
 
 - `npm run lint`: passed.
 - `npm run build`: passed, including frontend, gateway and OEM SDK type checks. Vite retains its existing large-chunk warning.
@@ -22,3 +22,10 @@ Tests and release status must be recorded with their actual final results before
 - The scenario-transfer test uses the Studio's existing standard-rendering toggle for its functional import step; default HQ rendering and production Studio behavior are unchanged. This corrected a local software-rendering delay in the original five-second toast assertion.
 - The full 39-case Studio regression suite was not rerun for this isolated landing revision. Studio source bytes and shared renderer/scene-engine/CSS remain unchanged.
 - Local-only candidate; no GitHub job, push, merge, or deployment was performed.
+
+
+## CI readiness corrections
+
+The metadata main run `47645901071` passed 38 of 39 cases. Its fixture1 click used projection coordinates cached before the native ResizeObserver updated the camera's initial 1:1 aspect. Local settled projections differed by exactly the canvas aspect factor. The fixture test now waits for delivery of the actual canvas-host resize observation and one animation frame before continuing the real GLB request. The original fixture1 pointer-selection, independent RGBW editing and save assertions are retained; the Studio and renderer are unchanged.
+
+The first landing acceptance run `47646850151` passed 42 of 43 cases. Every native preview control assertion passed in the remaining case, but its total 120-second budget expired as screenshot capture began. Only that HQ-preview case now has a 180-second bound, retaining the same native quality, assertions and full-page capture. These scoped readiness corrections still require the normal full PR and exact-main acceptance gates before publication.
