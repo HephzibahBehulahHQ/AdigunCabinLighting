@@ -1,4 +1,4 @@
-import { expect, test } from './account-fixture';
+import { expect, test, useStandardRendering } from './account-fixture';
 
 test('landing page loads the cabin GLB and runs its color, transition, and sound controls', async ({ page }) => {
   test.setTimeout(120_000);
@@ -59,6 +59,7 @@ test('guided landing study downloads a working scenario and opens the same edits
 
   await page.getByRole('button', { name: 'Edit my scene in Studio' }).click();
   await expect(page.locator('.scene-card.selected')).toContainText('My cabin lighting study');
+  await useStandardRendering(page);
   await page.locator('#zone-picker').selectOption('left_sidewall');
   await expect(page.getByRole('spinbutton', { name: 'R percent' })).toHaveValue('100');
   const storedScene = await page.evaluate(() => {
@@ -91,6 +92,6 @@ test('the challenge and fixture inspection follow all four landing languages', a
     await expect(challenge.getByRole('button', { name: download })).toBeVisible();
     await challenge.getByText(inspect, { exact: true }).click();
     await challenge.getByRole('combobox', { name: group }).selectOption('ceiling_cove');
-    await expect(challenge.locator('button[aria-pressed="true"]')).toBeVisible();
+    await expect(challenge.locator('.landing-fixture-study button[aria-pressed="true"]')).toBeVisible();
   }
 });
