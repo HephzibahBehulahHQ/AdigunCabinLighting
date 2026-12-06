@@ -1,4 +1,4 @@
-import { expect, test } from './account-fixture';
+import { expect, test, useStandardRendering } from './account-fixture';
 import AxeBuilder from '@axe-core/playwright';
 import { Buffer } from 'node:buffer';
 import { mkdir } from 'node:fs/promises';
@@ -125,8 +125,9 @@ test('selected landing language carries into core Studio panels without adding c
 });
 
 test('zone RGBW edits persist and undo works', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   await page.goto('/studio');
+  await useStandardRendering(page);
   await page.locator('#zone-picker').selectOption('windows');
   const red = page.getByRole('spinbutton', { name: 'R percent' });
   await expect(red).toHaveValue('14');
@@ -140,6 +141,7 @@ test('zone RGBW edits persist and undo works', async ({ page }) => {
   await page.getByRole('spinbutton', { name: 'R percent' }).press('Enter');
   await page.waitForTimeout(350);
   await page.reload({ waitUntil: 'domcontentloaded' });
+  await useStandardRendering(page);
   await page.locator('#zone-picker').selectOption('windows');
   await expect(page.getByRole('spinbutton', { name: 'R percent' })).toHaveValue('62');
 });
@@ -418,7 +420,8 @@ test('new cabin zones, scenes, and browser-local projects are usable', async ({ 
 });
 
 test('Zone Inspector follows the selected aircraft GLB component inventory', async ({ page }) => {
-  test.setTimeout(60_000);
+  // Two real GLB loads exceeded the previous shared 60-second budget in CI.
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto('/studio');
   const picker = page.locator('#zone-picker');
@@ -495,6 +498,8 @@ test('owner image-derived VVIP cabin profile switches the matching seat and wind
 });
 
 test('A350-900 reference loads source-backed cabin dimensions and the derived 315-seat plan', async ({ page }) => {
+  // Software WebGL must build and render the complete reference cabin before assertions.
+  test.setTimeout(90_000);
   await page.goto('/studio');
   await page.getByRole('button', { name: 'Change cabin' }).click();
   await page.getByLabel('Cabin layout').selectOption('a350900');
@@ -518,6 +523,8 @@ test('A350-900 reference loads source-backed cabin dimensions and the derived 31
 });
 
 test('A330-300 reference loads source-backed dimensions and its derived 300-seat plan', async ({ page }) => {
+  // Software WebGL must build and render the complete reference cabin before assertions.
+  test.setTimeout(90_000);
   await page.goto('/studio');
   await page.getByRole('button', { name: 'Change cabin' }).click();
   await page.getByLabel('Cabin layout').selectOption('a330300');
@@ -541,6 +548,8 @@ test('A330-300 reference loads source-backed dimensions and its derived 300-seat
 });
 
 test('engineering preflight export includes source evidence, fixture gaps, and scene changes', async ({ page }) => {
+  // Include complete software WebGL reference rendering before exercising the export.
+  test.setTimeout(90_000);
   await page.goto('/studio');
   await page.getByRole('button', { name: 'Change cabin' }).click();
   await page.getByLabel('Cabin layout').selectOption('a350900');
@@ -567,6 +576,7 @@ test('engineering preflight export includes source evidence, fixture gaps, and s
 });
 
 test('Studio fits one viewport with docked panels at all required desktop sizes', async ({ page }) => {
+  test.setTimeout(120_000);
   const directory = 'artifacts/screenshots';
   await mkdir(directory, { recursive: true });
   await page.goto('/studio');
@@ -654,6 +664,7 @@ test('airline cabin meshes load in the locked Studio and respond to controls', a
 });
 
 test('3D camera presets change angle inside the existing cabin viewer without moving its docked panel', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/studio');
   const stage = page.locator('.cabin-stage');

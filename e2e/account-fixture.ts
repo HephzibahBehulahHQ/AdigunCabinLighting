@@ -1,5 +1,5 @@
 
-import { test as base } from '@playwright/test';
+import { expect, test as base, type Page } from '@playwright/test';
 export { expect } from '@playwright/test';
 
 export const test = base.extend<{ accountFixture: void }>({
@@ -13,3 +13,36 @@ export const test = base.extend<{ accountFixture: void }>({
     await use();
   }, { auto: true }],
 });
+
+// Long software-WebGL acceptance cases exercise a signed-in designer, rather
+// than accidentally exhausting the real four-minute guest trial mid-assertion.
+// The dedicated account suite still verifies actual guest expiry and locking.
+export async function signInStudio(page: Page) {
+  await page.route('**/api/account', async (route) => {
+    const body = route.request().postDataJSON() as { step: string; mode?: string; code?: string };
+    if (body.step === 'begin' && body.mode === 'sign-in') {
+      await route.fulfill({ json: { step: 'verify' } });
+    } else if (body.step === 'verify' && body.code === '123456') {
+      await route.fulfill({ json: { step: 'signed-in' } });
+    } else {
+      await route.fallback();
+    }
+  });
+  await page.getByRole('button', { name: 'CabinLighting account' }).click();
+  const account = page.getByRole('dialog', { name: 'CabinLighting account' });
+  await account.getByLabel('Email', { exact: true }).fill('designer@example.invalid');
+  await account.getByLabel('Password', { exact: true }).fill('local-test-password');
+  await account.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await account.getByLabel('Email code').fill('123456');
+  await account.getByRole('button', { name: 'Verify code' }).click();
+  await expect(account).toBeHidden();
+  await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert', '');
+}
+
+// Functional editing cases can use the existing standard-rendering control on
+// software-only CI. Other visual/camera cases retain the default HQ 4K mode.
+export async function useStandardRendering(page: Page) {
+  const quality = page.getByRole('button', { name: 'High quality 4K capture mode', exact: true });
+  if (await quality.getAttribute('aria-pressed') === 'true') await quality.click();
+  await expect(quality).toHaveAttribute('aria-pressed', 'false');
+}

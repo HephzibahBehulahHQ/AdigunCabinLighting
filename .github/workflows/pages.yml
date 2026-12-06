@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   build:
+    # The private production site is served by its existing Cloudflare Worker.
+    if: github.event.repository.private != true
     runs-on: ubuntu-latest
     environment:
       name: github-pages
