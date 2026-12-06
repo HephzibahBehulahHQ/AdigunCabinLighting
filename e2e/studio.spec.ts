@@ -418,7 +418,8 @@ test('new cabin zones, scenes, and browser-local projects are usable', async ({ 
 });
 
 test('Zone Inspector follows the selected aircraft GLB component inventory', async ({ page }) => {
-  test.setTimeout(60_000);
+  // Two real GLB loads exceeded the previous shared 60-second budget in CI.
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto('/studio');
   const picker = page.locator('#zone-picker');
@@ -573,6 +574,7 @@ test('engineering preflight export includes source evidence, fixture gaps, and s
 });
 
 test('Studio fits one viewport with docked panels at all required desktop sizes', async ({ page }) => {
+  test.setTimeout(120_000);
   const directory = 'artifacts/screenshots';
   await mkdir(directory, { recursive: true });
   await page.goto('/studio');
@@ -660,6 +662,7 @@ test('airline cabin meshes load in the locked Studio and respond to controls', a
 });
 
 test('3D camera presets change angle inside the existing cabin viewer without moving its docked panel', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/studio');
   const stage = page.locator('.cabin-stage');

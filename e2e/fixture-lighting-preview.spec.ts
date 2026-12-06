@@ -1,4 +1,4 @@
-import { expect, test } from './account-fixture';
+import { expect, signInStudio, test } from './account-fixture';
 import { mkdir } from 'node:fs/promises';
 import { makeDefaultZones, PRESETS } from '../src/scene-engine';
 
@@ -13,12 +13,14 @@ const fixtureGroups = [
 ] as const;
 
 test('QantasLink forward galley spotlights render as a separate group', async ({ page }) => {
-  test.setTimeout(180_000);
+  // CI trace: software WebGL used 61s per scene change, exceeding 180s total.
+  test.setTimeout(300_000);
   await page.addInitScript((zones) => localStorage.setItem('adigun-cabin-studio:v1', JSON.stringify({
     zones, intensity: 100, aircraftMeshId: 'qantaslink-a220-300-137', selectedZoneId: 'spotlights',
   })), makeDefaultZones().map((zone) => ({ ...zone, fadeSeconds: 0, rgbw: { r: 0, g: 0, b: 0, w: 0 } })));
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto('/studio');
+  await signInStudio(page);
   const canvas = page.locator('canvas.cabin-webgl-canvas');
   await expect(canvas).toHaveAttribute('data-cabin-profile', 'qantaslink-a220-300-137');
   await expect(canvas).toHaveAttribute('data-simulated-fixture-counts', /"spotlights":4,"emergency":0,"exit":5/);
@@ -335,6 +337,7 @@ for (const profile of ['airbus-a220-300', 'airbus-a350-900']) {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/studio');
+  await signInStudio(page);
   const previewDir = 'artifacts/lighting-fixtures';
   await mkdir(previewDir, { recursive: true });
 
