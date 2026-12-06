@@ -7,3 +7,5 @@ import './landing-live-lab.css';
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode><App /></React.StrictMode>,
 );
+
+import './product-shell.css';

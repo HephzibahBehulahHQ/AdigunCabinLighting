@@ -1,3 +1,5 @@
+> Current owner-authorised shell update: see [PRODUCT_SHELL_RELEASE.md](PRODUCT_SHELL_RELEASE.md). Native simulation/account/project workflows and `/studio` are preserved; publication requires exact-head CI and live verification.
+
 # Production release status
 
 The landing page and Studio are owner-approved. The production Cloudflare Worker `adiguncabinlighting-product` serves static assets and routes `/api/account` to the product account service. GitHub Pages publishes a separate static build.
