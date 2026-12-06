@@ -2,8 +2,9 @@ import type { AppLocale } from './studio-localization';
 
 export const LANDING_CHALLENGE_COPY = {
   "en": {
+    "resetView": "Reset view",
     "title": "Design your first cabin scene",
-    "intro": "Choose a mood above. Soften the window light and warm the sidewalls, then play the transition to see your design take shape.",
+    "intro": "Choose a mood. Soften the window light and warm the sidewalls, then play the transition to see your design take shape.",
     "start": "Start the lighting challenge",
     "tryIt": "Try the lighting challenge",
     "daylight": "Window daylight",
@@ -39,8 +40,9 @@ export const LANDING_CHALLENGE_COPY = {
     "cabinLighting": "cabin lighting"
   },
   "de": {
+    "resetView": "Ansicht zurücksetzen",
     "title": "Gestalte deine erste Kabinenszene",
-    "intro": "Wähle oben eine Stimmung. Dimme das Fensterlicht und stelle wärmeres Seitenwandlicht ein. Spiele dann den Übergang ab.",
+    "intro": "Wähle eine Stimmung. Dimme das Fensterlicht und stelle wärmeres Seitenwandlicht ein. Spiele dann den Übergang ab.",
     "start": "Lichtaufgabe starten",
     "tryIt": "Lichtaufgabe ausprobieren",
     "daylight": "Tageslicht am Fenster",
@@ -76,8 +78,9 @@ export const LANDING_CHALLENGE_COPY = {
     "cabinLighting": "Kabinenbeleuchtung"
   },
   "yo": {
+    "resetView": "Dá ojú ìwòye padà",
     "title": "Ṣe scene àgọ́ àkọ́kọ́ rẹ",
-    "intro": "Yan ìṣesí lókè. Dín ìmọ́lẹ̀ fèrèsé kù, kí o mú ìmọ́lẹ̀ ògiri gbóná sí i. Lẹ́yìn náà, mú àgbéyẹ̀wò ìyípadà ṣiṣẹ́.",
+    "intro": "Yan ìṣesí kan. Dín ìmọ́lẹ̀ fèrèsé kù, kí o mú ìmọ́lẹ̀ ògiri gbóná sí i. Lẹ́yìn náà, mú àgbéyẹ̀wò ìyípadà ṣiṣẹ́.",
     "start": "Bẹ̀rẹ̀ ìdánwò ìmọ́lẹ̀",
     "tryIt": "Gbìyànjú ìdánwò ìmọ́lẹ̀",
     "daylight": "Ìmọ́lẹ̀ ojú ọjọ́ ní fèrèsé",
@@ -113,8 +116,9 @@ export const LANDING_CHALLENGE_COPY = {
     "cabinLighting": "ìmọ́lẹ̀ àgọ́"
   },
   "pcm": {
+    "resetView": "Reset view",
     "title": "Design your first cabin scene",
-    "intro": "Choose mood up there. Reduce window light and make sidewall light warmer. Then play the transition to see your design.",
+    "intro": "Choose one mood. Reduce window light and make sidewall light warmer. Then play the transition to see your design.",
     "start": "Start the lighting challenge",
     "tryIt": "Try the lighting challenge",
     "daylight": "Daylight for window",

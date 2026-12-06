@@ -3,7 +3,7 @@ import './studio-account.css';
 import { LANDING_CHALLENGE_COPY } from './landing-challenge-copy';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity, ArrowDownToLine, ArrowRight, Bookmark, Check, ChevronDown, ClipboardCheck, CopyPlus,
+  Activity, ArrowRight, Bookmark, Check, ChevronDown, ClipboardCheck, CopyPlus,
   CircleHelp, Clock3, Download, Gauge, LayoutGrid,
   Lightbulb, MoreHorizontal, Pause, Play, Plus, Radio, Redo2, RotateCcw,
   Save, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Undo2, Upload,
@@ -474,6 +474,8 @@ function LandingCabinExperience({ locale }: { locale: AppLocale }) {
   };
   const chooseScene = (nextScene: SceneFile) => {
     setSceneId(nextScene.id);
+    setChallenge(false);
+    setShowOriginal(false);
     setIsolated(false);
     setTime(playing ? 0 : nextScene.durationSeconds);
     if (playing) {
@@ -496,7 +498,7 @@ function LandingCabinExperience({ locale }: { locale: AppLocale }) {
   }, [playing, playbackStartedAt, scene.durationSeconds]);
   useEffect(() => () => { music.current?.stop(); void audioContext.current?.close(); }, []);
 
-  return <><div className="hero-art live-cabin-preview" data-testid="landing-live-cabin">
+  return <div className="landing-live-lab" id="lighting-challenge" lang={locale}><div className="hero-art live-cabin-preview" data-testid="landing-live-cabin">
     <Suspense fallback={<div className="landing-3d-loading">{copy.loading}</div>}>
       <CabinAsset3D locale={locale} enhancedSpill={false} profile={profile} zones={zones} effective={effective} intensity={78} selected={selectedZone} onSelect={setSelectedZone}
         highQuality previewActive={playing} previewMotion={false} previewTime={time} previewDuration={scene.durationSeconds} previewStartedAt={playbackStartedAt}
@@ -522,13 +524,14 @@ function LandingCabinExperience({ locale }: { locale: AppLocale }) {
     {soundError && <span className="landing-audio-status" role="status">{soundError}</span>}
     <div className="art-caption"><span className="art-caption-dot" /> {studioSceneName(locale, scene)} / {copy.cabinLighting} <small>{copy.sim}</small></div>
   </div>
-    <section className="landing-lighting-lab" id="lighting-challenge" lang={locale} aria-labelledby="lighting-challenge-heading">
+    <section className="landing-lighting-lab" lang={locale} aria-labelledby="lighting-challenge-heading">
       <h2 id="lighting-challenge-heading">{copy.title}</h2>
       <p>{copy.intro}</p>
-      {!challenge ? <button type="button" className="button button-primary" onClick={() => { setChallenge(true); setIsolated(false); setPlaying(false); music.current?.stop(); setTime(preset.durationSeconds); }}>{copy.start}</button> : <>
+      <button type="button" className="button button-primary" onClick={() => { setChallenge(true); setDaylight(45); setWarmth(55); setShowOriginal(false); setIsolated(false); setPlaying(false); music.current?.stop(); setTime(preset.durationSeconds); }}>{copy.start}</button>
+      <>
         <div className="landing-lab-controls">
-          <label>{copy.daylight} <output>{daylight}%</output><input type="range" min="0" max="100" value={daylight} onChange={(event) => { setPlaying(false); music.current?.stop(); setShowOriginal(false); setDaylight(Number(event.target.value)); setTime(preset.durationSeconds); }} /></label>
-          <label>{copy.warmth} <output>{warmth}%</output><input type="range" min="0" max="100" value={warmth} onChange={(event) => { setPlaying(false); music.current?.stop(); setShowOriginal(false); setWarmth(Number(event.target.value)); setTime(preset.durationSeconds); }} /></label>
+          <label htmlFor="landing-daylight">{copy.daylight} <output>{daylight}%</output><input id="landing-daylight" type="range" min="0" max="100" value={daylight} onChange={(event) => { setPlaying(false); music.current?.stop(); setShowOriginal(false); setChallenge(true); setDaylight(Number(event.target.value)); setTime(preset.durationSeconds); }} /></label>
+          <label htmlFor="landing-warmth">{copy.warmth} <output>{warmth}%</output><input id="landing-warmth" type="range" min="0" max="100" value={warmth} onChange={(event) => { setPlaying(false); music.current?.stop(); setShowOriginal(false); setChallenge(true); setWarmth(Number(event.target.value)); setTime(preset.durationSeconds); }} /></label>
         </div>
         <div className="landing-lab-actions">
           <button type="button" className="button button-outline" aria-pressed={showOriginal} onClick={() => { setPlaying(false); music.current?.stop(); setIsolated(false); setShowOriginal(!showOriginal); setTime(preset.durationSeconds); }}>{showOriginal ? copy.showEdit : copy.compare}</button>
@@ -536,7 +539,10 @@ function LandingCabinExperience({ locale }: { locale: AppLocale }) {
           <button type="button" className="button button-outline" onClick={downloadStudy}><Download size={15} /> {copy.download}</button>
         </div>
         {challengeStatus && <p role="status">{challengeStatus}</p>}
-      </>}
+      </>
+
+      <div className="landing-lab-controls landing-timeline"><label>{copy.preview} <output>{time.toFixed(1)} / {scene.durationSeconds}s</output><input aria-label={copy.preview} type="range" min="0" max={scene.durationSeconds} step="0.1" value={time} onChange={(event) => { setPlaying(false); music.current?.stop(); setTime(Number(event.target.value)); }} /></label></div>
+      <button type="button" className="button button-outline landing-reset-view" onClick={() => resetRef.current?.()}><RotateCcw size={15} />{copy.resetView}</button>
       <details className="landing-fixture-study">
         <summary>{copy.inspect}</summary>
         <label>{copy.group} <select value={inspectedZone} onChange={(event) => { setSelectedZone(event.target.value as ControlZoneId); setIsolated(true); setPlaying(false); music.current?.stop(); setTime(preset.durationSeconds); }}>
@@ -549,7 +555,7 @@ function LandingCabinExperience({ locale }: { locale: AppLocale }) {
         <p>{copy.limits}{profile.sourceUrl && <> <a href={profile.sourceUrl}>{copy.source}</a></>}</p>
       </details>
     </section>
-  </>;
+  </div>;
 }
 
 const accountLabel: Record<AppLocale, string> = {
@@ -563,7 +569,7 @@ function Landing() {
   const [locale, setLocale] = useState<LandingLocale>(readAppLocale);
   const text = LANDING_COPY[locale];
   return <main className="landing" lang={locale}>
-    <header className="landing-nav"><Brand corporateLogo />
+    <header className="landing-nav"><div className="landing-identity"><Brand corporateLogo /><nav className="landing-identity-brands" aria-label={text.companyLinks}>{[["⚡ Elektroniker", "Elektroniker"], ["📈 Trading", "Trading"], ["🤖 AI", "AI"], ["✝️ Evangelist", "Evangelist"], ["🏛️ Politics", "Politics"]].map(([label, brand]) => <a key={brand} href={`https://hephzibahbehulah.com/products?brand=${brand}`}>{label}</a>)}</nav></div>
       <nav aria-label={text.navLabel}><a href="#capabilities">{text.nav[0]}</a><a href="#engineering">{text.nav[1]}</a><a href="#safety">{text.nav[2]}</a></nav>
       <label className="landing-language"><select className="landing-locale" aria-label={text.language} value={locale} onChange={(event) => { const next = event.target.value as LandingLocale; setLocale(next); saveAppLocale(next); }}><option value="en">English</option><option value="de">Deutsch</option><option value="yo">Yorùbá</option><option value="pcm">Nigerian Pidgin</option></select></label>
       <a className="button button-primary nav-cta" href="/studio">{text.open} <ArrowRight size={16} /></a>
@@ -572,11 +578,9 @@ function Landing() {
     <section className="landing-hero">
       <div className="hero-copy">
         <div className="eyebrow"><span className="eyebrow-line" /> {text.eyebrow}</div>
-        <h1>{text.title}<br />{text.titleEnd} <em>{text.moment}</em></h1>
+        <h1>Adigun<span>CabinLighting</span></h1>
         <p>{text.intro}</p>
-        <div className="hero-actions"><a className="button button-primary button-large" href="/studio">{text.enter} <ArrowRight size={18} /></a><a href="#lighting-challenge" className="text-link">{LANDING_CHALLENGE_COPY[locale].tryIt} <ArrowDownToLine size={15} /></a></div>
         <div className="hero-proof"><span><Radio size={16} /> {text.offline}</span><span><ShieldCheck size={16} /> {text.noOutput}</span></div>
-        <div className="landing-profile-proof"><span className="landing-profile-count">{AIRLINE_MESH_PROFILES.length + AIRCRAFT_DIMENSION_PROFILES.length}</span><span>{text.profileCount}</span><span className="landing-proof-divider" /><span>2D / 3D · RGBW · Scene timeline</span></div>
       </div>
       <div className="hero-art-wrap"><div className="hero-art-label"><span>{text.sceneStudy}</span><span>{text.simProfile}</span></div>
         <LandingCabinExperience locale={locale} />
@@ -589,13 +593,12 @@ function Landing() {
         {text.cards.map(([meta, title, body]) => <article key={meta}><span className="feature-icon"><LayoutGrid size={19} /></span><small>{meta}</small><h3>{title}</h3><p>{body}</p></article>)}
       </div>
     </section>
-    <section className="landing-workflow" aria-labelledby="landing-workflow-title"><div className="landing-workflow-heading"><div className="eyebrow">{text.profileCount}</div><h2 id="landing-workflow-title">{text.workflowTitle}</h2></div><div className="landing-workflow-steps">{text.workflow.map(([number, title, body]) => <article key={number}><span>{number}</span><div><h3>{title}</h3><p>{body}</p></div></article>)}</div><a href="/studio" className="button button-outline">{text.exploreStudio} <ArrowRight size={15} /></a></section>
     <section className="engineering-band" id="engineering"><div className="engineering-mark"><Gauge size={24} /></div><div><div className="eyebrow">{text.engineeringEyebrow}</div><h2>{text.engineeringTitle}</h2><p>{text.engineeringBody}</p></div><a href="/studio" className="button button-quiet">{text.exploreStudio} <ArrowRight size={16} /></a></section>
     <section className="safety-section" id="safety"><ShieldCheck size={18} /><div><strong>{text.safetyTitle}</strong><p>{text.safetyBody}</p></div><a href="/studio">{text.review} <ArrowRight size={14} /></a></section>
     <footer className="landing-footer" aria-label={text.companyLinks}>
       <div className="landing-footer-brand">
         <img src="/assets/corporate/hephzibah-behulah-official.jpg" alt="Hephzibah Behulah" width="1280" height="360" />
-        <span><strong>HEPHZIBAH BEHULAH</strong><small>Faith · Innovation · Intelligence · Leadership</small></span>
+        <span><strong>HEPHZIBAH BEHULAH</strong><small className="landing-brand-links">{[["⚡ Elektroniker", "Elektroniker"], ["📈 Trading", "Trading"], ["🤖 AI", "AI"], ["✝️ Evangelist", "Evangelist"], ["🏛️ Politics", "Politics"]].map(([label, brand]) => <a key={brand} href={`https://hephzibahbehulah.com/products?brand=${brand}`}>{label}</a>)}</small></span>
       </div>
       <nav className="landing-footer-links" aria-label={text.companyLinks}>
         <a href="https://hephzibahbehulah.com/" target="_blank" rel="noopener noreferrer">{text.website}</a>

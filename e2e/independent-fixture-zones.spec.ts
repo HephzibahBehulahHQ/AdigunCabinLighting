@@ -12,6 +12,22 @@ test('GLB locator fixtures remain cabin-specific, individually selectable, and i
     zones: makeDefaultZones(), scenes: PRESETS, intensity: 72, activeSceneId: 'aurora', selectedZoneId: 'ceiling',
     projectName: 'Cabin 01', aircraftMeshId: 'gulfstream-g650er',
   });
+  // Projection diagnostics are cached when the real GLB loads. Let the native
+  // ResizeObserver size the canvas first, rather than caching the initial 1:1 camera aspect.
+  await page.route('**/gulfstream-g650er-*.glb', async (route) => {
+    await page.locator('canvas.cabin-webgl-canvas').waitFor({ state: 'visible' });
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      const host = document.querySelector('canvas.cabin-webgl-canvas')!.parentElement!;
+      const observer = new ResizeObserver((entries) => {
+        if (entries.some((entry) => entry.contentRect.width > 0 && entry.contentRect.height > 0)) {
+          observer.disconnect();
+          requestAnimationFrame(() => resolve());
+        }
+      });
+      observer.observe(host);
+    }));
+    await route.continue();
+  });
   await page.goto('/studio');
   await expect(page.getByRole('heading', { name: 'Cabin digital twin' })).toBeVisible();
   const canvas = page.locator('canvas.cabin-webgl-canvas');
