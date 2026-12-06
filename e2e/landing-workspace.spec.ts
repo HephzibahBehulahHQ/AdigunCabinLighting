@@ -4,6 +4,9 @@ for (const width of [320, 390, 768, 1440]) {
   test(`landing keeps the cabin and its editable controls together at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
+    for (const brand of await page.locator('.landing-identity-brands a').all()) {
+      expect((await brand.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+    }
     const lab = page.locator('#lighting-challenge');
     await lab.scrollIntoViewIfNeeded();
     const preview = page.getByTestId('landing-live-cabin');

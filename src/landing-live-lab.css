@@ -54,3 +54,5 @@
 .landing .landing-nav .landing-identity-brands{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:5px 10px}
 .landing .landing-identity-brands a{font-size:9px;white-space:nowrap;color:#a8bacb;text-decoration:none}
 @media(max-width:600px){.landing .landing-identity{flex:1 1 100%;gap:8px}.landing .landing-nav .landing-identity .brand{min-width:0}.landing .landing-nav .landing-identity-brands{gap:5px 8px}}
+/* Keep the compact brand navigation usable as individual touch targets. */
+.landing .landing-identity-brands a{display:inline-flex;align-items:center;min-height:24px;font-size:10px;line-height:1.2}
