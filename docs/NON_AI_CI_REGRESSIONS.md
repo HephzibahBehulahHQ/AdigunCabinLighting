@@ -16,3 +16,8 @@ Run47588676005 passed37of39 cases. The signed-in fixture fixed the guest-expiry 
 Those two functional cases now explicitly select the existing standard-rendering control. The other37 cases, including viewport/camera and geometry checks, retain their prior default HQ behaviour. All functional assertions and the product's default quality setting remain unchanged. The edit/persistence case has a bounded90second budget after exceeding its old60second limit; A350 retains its existing300second ceiling.
 
 Focused source checks passed both affected cases in3.7minutes: A3502.9minutes and RGBW44.5seconds. Type checks pass. The revised exact-candidate full GitHub suite remains required before merge. No runtime, layout, data, account policy, AI or rendering implementation changed.
+
+
+## Production publisher identity
+
+The existing live domain is routed to `adiguncabinlighting-product`, confirmed by read-only Cloudflare inspection47592038046. Its assets, account bindings and namespace64 match the production config. The latest legacy Pages run46281470083 failed during configure-pages, while the Cloudflare release for the same source succeeded. Private repositories now skip that unused Pages publication; the original steps remain for legacy public hosting. Product notifications listen only to the real Cloudflare publisher. Native acceptance remains mandatory; no hosting, route or DNS configuration changes.
