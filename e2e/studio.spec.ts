@@ -9,9 +9,9 @@ test('landing opens the working Studio route', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Shape the cabin around the moment/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AdigunCabinLighting', exact: true })).toBeVisible();
   const navigation = page.waitForNavigation();
-  await page.getByRole('link', { name: 'Enter Cabin Studio' }).click();
+  await page.getByRole('link', { name: 'Open Studio', exact: true }).click();
   const response = await navigation;
   expect(response?.status()).toBe(200);
   await expect(page).toHaveURL(/\/studio\/?$/);
@@ -29,22 +29,22 @@ test('landing page locale selector switches every public landing section', async
   await locale.selectOption('de');
   await expect(landing).toHaveAttribute('lang', 'de');
   await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Gestalten Sie die Kabine für den Moment.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gestalte deine erste Kabinenszene', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Gestaltungsabsicht, klar abgegrenzt.' })).toBeVisible();
 
   await locale.selectOption('yo');
   await expect(landing).toHaveAttribute('lang', 'yo');
-  await expect(page.getByRole('heading', { name: 'Ṣètò àgọ́ náà fún àkókò kọ̀ọ̀kan.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ṣe scene àgọ́ àkọ́kọ́ rẹ', exact: true })).toBeVisible();
   await expect(landing).toContainText('Kò sopọ̀ mọ́ ọkọ̀ òfurufú');
 
   await locale.selectOption('pcm');
   await expect(landing).toHaveAttribute('lang', 'pcm');
-  await expect(page.getByRole('heading', { name: 'Set the cabin light make e fit the moment.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Design your first cabin scene', exact: true })).toBeVisible();
   await expect(landing).toContainText('E no connect to aircraft');
 
   await locale.selectOption('en');
   await expect(landing).toHaveAttribute('lang', 'en');
-  await expect(page.getByRole('heading', { name: /Shape the cabin around the moment/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AdigunCabinLighting', exact: true })).toBeVisible();
 });
 
 test('selected landing language carries into core Studio panels without adding controls', async ({ page }) => {
