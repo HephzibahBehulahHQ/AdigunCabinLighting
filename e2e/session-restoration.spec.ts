@@ -58,9 +58,11 @@ test('revoked native membership locks the existing workspace while retaining the
 test('a stale revoked-session response cannot override a newer verified sign-in', async ({page}) => {
   test.setTimeout(90_000);
   let release: (()=>void) | undefined;
+  let oldProbeAborted = false;
+  page.on('requestfailed', request => { if (request.url().endsWith('/api/account') && request.postDataJSON()?.step === 'session') oldProbeAborted = true; });
   await page.route('**/api/account', async route => {
     const body=route.request().postDataJSON();
-    if(body.step==='session') {await new Promise<void>(resolve=>{release=resolve;});await route.fulfill({json:{step:'signed-out'}});}
+    if(body.step==='session') {await new Promise<void>(resolve=>{release=resolve;});await route.fulfill({json:{step:'signed-out'}}).catch(()=>{});}
     else await route.fulfill({json:{step:'signed-in',remainingMs:3_600_000}});
   });
   await page.goto('/studio');
@@ -72,8 +74,8 @@ test('a stale revoked-session response cannot override a newer verified sign-in'
   await page.getByRole('button',{name:'CabinLighting account'}).click();
   await page.getByRole('button',{name:'Sign out',exact:true}).click();
   await completeNativeSignIn(page);
-  const response=page.waitForResponse(r=>r.url().endsWith('/api/account')&&r.request().postDataJSON()?.step==='session');
-  release!();await response;
+  release!();
+  await expect.poll(()=>oldProbeAborted).toBe(true);
   await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
   await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','', {timeout:15_000});
 });

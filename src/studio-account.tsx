@@ -5,31 +5,45 @@ type Mode = 'sign-in' | 'register' | 'reset-password';
 type Guest = 'checking' | 'active' | 'expired' | 'unavailable';
 type Reply = { step: string; error?: string; remainingMs?: number };
 let guestRequest: Promise<Reply> | undefined;
+let guestController: AbortController | undefined;
 
-async function request(body: object): Promise<Reply> {
-  const response = await fetch('/api/account', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(15000),
-  });
-  const result = await response.json().catch(() => null) as Reply | null;
-  if (!response.ok || !result) {
-    const messages: Record<string, string> = {
-      'invalid-product-credentials': 'That email and password did not match a CabinLighting account.',
-      'invalid-or-expired-email-code': 'That email code is incorrect or expired.',
-      'email-code-request-required': 'Request a fresh code in this tab.',
-      'product-account-not-authorized': 'Could not complete this request. If you already have an account, sign in or reset your password.',
-      'wait-and-retry': 'Wait before requesting another code.',
-    };
-    throw new Error(messages[result?.error ?? ''] ?? 'CabinLighting account service is unavailable.');
+async function request(body: object, signal?: AbortSignal): Promise<Reply> {
+  const controller = new AbortController();
+  const forwardAbort = () => controller.abort();
+  const timer = window.setTimeout(forwardAbort, 15000);
+  signal?.addEventListener('abort', forwardAbort, { once: true });
+  if (signal?.aborted) controller.abort();
+  try {
+    const response = await fetch('/api/account', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const result = await response.json().catch(() => null) as Reply | null;
+    if (!response.ok || !result) {
+      const messages: Record<string, string> = {
+        'invalid-product-credentials': 'That email and password did not match a CabinLighting account.',
+        'invalid-or-expired-email-code': 'That email code is incorrect or expired.',
+        'email-code-request-required': 'Request a fresh code in this tab.',
+        'product-account-not-authorized': 'Could not complete this request. If you already have an account, sign in or reset your password.',
+        'wait-and-retry': 'Wait before requesting another code.',
+      };
+      throw new Error(messages[result?.error ?? ''] ?? 'CabinLighting account service is unavailable.');
+    }
+    return result;
+  } finally {
+    window.clearTimeout(timer);
+    signal?.removeEventListener('abort', forwardAbort);
   }
-  return result;
 }
 
 function requestGuest() {
-  guestRequest ??= request({ step: 'guest', allowStart: true }).finally(() => { guestRequest = undefined; });
+  if (!guestRequest) {
+    guestController = new AbortController();
+    guestRequest = request({ step: 'guest', allowStart: true }, guestController.signal).finally(() => { guestRequest = undefined; guestController = undefined; });
+  }
   return guestRequest;
 }
 
@@ -40,14 +54,23 @@ export function useStudioAccess() {
   const [retry, setRetry] = useState(0);
   const revision = useRef(0);
   const deadlineRef = useRef(0);
+  const activeCheck = useRef<AbortController | null>(null);
+  const cancelSessionCheck = useCallback(() => {
+    revision.current++;
+    activeCheck.current?.abort(); activeCheck.current = null;
+    if (guestController && !guestController.signal.aborted) {
+      guestController.abort();
+      setGuest(previous => previous === 'checking' ? 'unavailable' : previous);
+    }
+  }, []);
   const signedIn = sessionDeadline > 0;
   const acceptSession = useCallback((remainingMs: unknown) => {
     if (typeof remainingMs !== 'number' || !Number.isInteger(remainingMs) || remainingMs <= 0 || remainingMs > 12 * 60 * 60_000) throw new Error('Invalid account session deadline');
-    revision.current++;
+    cancelSessionCheck();
     setSessionEnded(false);
     deadlineRef.current = Date.now() + remainingMs;
     setSessionDeadline(deadlineRef.current);
-  }, []);
+  }, [cancelSessionCheck]);
   useEffect(() => {
     let active = true;
     let timer: number | undefined;
@@ -71,7 +94,9 @@ export function useStudioAccess() {
       checking = true;
       const startedRevision = revision.current;
       try {
-        const result = await request({ step: 'session' });
+        const controller = new AbortController();
+        activeCheck.current = controller;
+        const result = await request({ step: 'session' }, controller.signal);
         if (startedRevision !== revision.current) return;
         if (result.step === 'signed-in') acceptSession(result.remainingMs);
         else { revision.current++; deadlineRef.current = 0; setSessionDeadline(0); setSessionEnded(true); setGuest('expired'); }
@@ -81,11 +106,12 @@ export function useStudioAccess() {
     };
     window.addEventListener('focus', recheck);
     document.addEventListener('visibilitychange', recheck);
-    return () => { window.clearTimeout(timer); window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
+    return () => { window.clearTimeout(timer); activeCheck.current?.abort(); activeCheck.current = null; window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
   }, [sessionDeadline, acceptSession]);
   return {
-    guest, signedIn, sessionEnded, acceptSession,
+    guest, signedIn, sessionEnded, acceptSession, cancelSessionCheck,
     signOut: async () => {
+      cancelSessionCheck();
       const result = await request({ step: 'sign-out' });
       if (result.step !== 'signed-out') throw new Error('Could not sign out.');
       revision.current++; deadlineRef.current = 0; setSessionDeadline(0); setSessionEnded(true); setGuest('expired');
@@ -109,6 +135,7 @@ export function CabinAccount({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    access.cancelSessionCheck();
     setBusy(true);
     try {
       if (!waiting) {

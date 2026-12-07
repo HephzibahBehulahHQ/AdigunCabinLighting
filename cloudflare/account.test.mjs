@@ -212,7 +212,7 @@ test('revoked product session fails closed without refreshing provider or creati
  revoke();const response=await postSession({step:'guest',allowStart:true},durable);assert.deepEqual(await response.json(),{step:'signed-out'});assert.deepEqual(counts(),{refreshes:0,rpcCalls:1});
 }));
 test('tampered/wrong-key sessionCookies fail closed before provider requests',()=>fixture(async({durable,counts})=>{
- for(const c of[durable.slice(0,-2)+'xx',durable]){const r=await postSession({step:'session'},c,c===durable?{ACCOUNT_SECRET:'other-product-key'}:{});assert.deepEqual(await r.json(),{step:'signed-out'});}assert.deepEqual(counts(),{refreshes:0,rpcCalls:0});
+ const at=durable.indexOf('=')+1;const changed=durable.slice(0,at)+(durable[at]==='A'?'B':'A')+durable.slice(at+1);for(const c of[changed,durable]){const r=await postSession({step:'session'},c,c===durable?{ACCOUNT_SECRET:'other-product-key'}:{});assert.deepEqual(await r.json(),{step:'signed-out'});}assert.deepEqual(counts(),{refreshes:0,rpcCalls:0});
 }));
 test('provider outages preserve encrypted cookie but do not grant an unverified session',()=>fixture(async({durable})=>{
  const r=await postSession({step:'session'},durable);assert.equal(r.status,503);assert.equal(r.headers.get('Set-Cookie'),null);assert.deepEqual(await r.json(),{error:'account-unavailable'});

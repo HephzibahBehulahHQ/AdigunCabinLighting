@@ -6,7 +6,7 @@ The absolute lifetime is twelve hours from the verified sign-in, matching the ex
 
 Landing navigation starts no trial. Studio entry retains the existing server-issued 240,000 ms guest lease; refreshing, returning from the landing or opening another tab cannot renew its signed deadline. Registered session restoration does not issue a replacement guest lease. The native Sign out button clears only this product's durable browser cookie, without provider-wide logout, deleting users, deleting projects or resetting guest time. No real user is signed out by tests or deployment.
 
-The existing scene stays mounted behind the access gate and can be continued after a legitimate fresh sign-in. Late responses from an older session cannot overwrite a newer verified sign-in. No password, token or account record is stored in localStorage or emitted in the public API response.
+The existing scene stays mounted behind the access gate and can be continued after a legitimate fresh sign-in. Fresh authentication and product sign-out cancel older in-flight session checks, preventing a delayed cookie refresh from overwriting the newer browser session; revision guards also reject stale UI responses. No password, token or account record is stored in localStorage or emitted in the public API response.
 
 No new secret, service, SQL migration or provider configuration is required. Existing authenticated RPC permissions must be present; an unavailable function fails closed. This change does not claim that an Admin per-device revocation interface has been deployed.
 
