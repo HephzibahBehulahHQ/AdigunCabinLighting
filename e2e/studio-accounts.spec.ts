@@ -37,7 +37,7 @@ test('Studio locks when guest time expires and requires a fresh sign-in code', a
         registered = true;
         await route.fulfill({ json: { step: 'registered' } });
       } else if (registered && mode === 'sign-in') {
-        await route.fulfill({ json: { step: 'signed-in' } });
+        await route.fulfill({ json: { step: 'signed-in', remainingMs: 43200000 } });
       } else {
         await route.fulfill({ status: 401, json: { error: 'product-account-not-authorized' } });
       }

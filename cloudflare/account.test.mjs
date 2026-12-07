@@ -115,7 +115,7 @@ test("product registration and every sign-in require email OTP before releasing 
     assert.equal(signedIn.headers.get("Cache-Control"), "no-store");
     assert.match(signedIn.headers.get("Set-Cookie"), /Max-Age=0/);
     assert.deepEqual(await signedIn.json(), {
-      step: "signed-in",
+      step: "signed-in", remainingMs: 43200000,
     });
     const replacement = "New product password 222";
     const recovery = await begin("reset-password", replacement);
@@ -173,3 +173,54 @@ test("guest cookies retain one immutable four-minute deadline without Supabase",
   }
 });
 
+
+// Durable product sessions use the existing registry; no provider users are created.
+const sessionOrigin='https://cabin.example.invalid';
+const sessionEnv={SUPABASE_URL:'https://synthetic.supabase.invalid',SUPABASE_PUBLISHABLE_KEY:'fixture-publishable',ACCOUNT_SECRET:'fixture-encryption-key',ACCOUNT_RPC_PROOF:'fixture-worker-proof',ACCOUNT_LIMITER:{limit:async()=>({success:true})}};
+const postSession=(body,cookie='',overrides={})=>worker.fetch(new Request(sessionOrigin+'/api/account',{method:'POST',headers:{Origin:sessionOrigin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify(body)}),{...sessionEnv,...overrides});
+function sessionCookies(response){return response.headers.getSetCookie().map(s=>s.split(';')[0]).filter(s=>!s.endsWith('='));}
+async function fixture(run,options={}){
+ let now=1800000000000,allowed=true,expiredAccess=false,refreshes=0,rpcCalls=0;
+ const clock=mock.method(Date,'now',()=>now);
+ const fetcher=mock.method(globalThis,'fetch',async(url,init)=>{
+  const body=JSON.parse(init.body);
+  if(url.pathname==='/auth/v1/otp')return Response.json({});
+  if(url.pathname==='/auth/v1/verify')return Response.json({access_token:'access-v1',refresh_token:'refresh-v1',user:{id:'fixture-user',email:'designer@synthetic.invalid',email_confirmed_at:'2026-12-01'}});
+  if(url.pathname==='/auth/v1/token'){refreshes++;assert.equal(url.searchParams.get('grant_type'),'refresh_token');assert.deepEqual(body,{refresh_token:'refresh-v1'});return Response.json({access_token:'access-v2',refresh_token:'refresh-v2',user:{id:options.swapSubject?'different-user':'fixture-user',email_confirmed_at:'2026-12-01',is_anonymous:false}});}
+  if(url.pathname.endsWith('_has_verified_product_session')){rpcCalls++;assert.deepEqual(body,{},'native zero-argument RPC must not receive worker proof');assert.equal(init.headers['Content-Profile'],'public');assert.equal(init.headers.Authorization,'Bearer '+(refreshes?'access-v2':'access-v1'));if(options.unavailable)return Response.json({}, {status:503});if(expiredAccess&&!refreshes)return Response.json({}, {status:401});return Response.json(allowed);}
+  assert.equal(body.worker_proof,sessionEnv.ACCOUNT_RPC_PROOF);return Response.json(true);
+ });
+ try{
+  const begin=await postSession({step:'begin',mode:'sign-in',email:'designer@synthetic.invalid',password:'Product-only fixture pass123'});
+  const verified=await postSession({step:'verify',code:'123456'},sessionCookies(begin).join('; '));
+  assert.equal(verified.status,200);assert.deepEqual(await verified.clone().json(),{step:'signed-in',remainingMs:43200000});
+  const durable=sessionCookies(verified).find(c=>c.startsWith('__Host-adiguncabinlighting-session='));assert.ok(durable);
+  assert.ok(durable.length<3900);assert.ok(!durable.includes('access-v1'));assert.match(verified.headers.getSetCookie().find(s=>s.startsWith('__Host-adiguncabinlighting-session=')),/Secure; HttpOnly; SameSite=Lax/);
+  await run({durable,advance:ms=>now+=ms,revoke:()=>allowed=false,expireAccess:()=>expiredAccess=true,counts:()=>({refreshes,rpcCalls})});
+ }finally{fetcher.mock.restore();clock.mock.restore();}
+}
+test('registered cookie restores across reload/reentry without starting or renewing guest lease',()=>fixture(async({durable,advance})=>{
+ advance(60000);const response=await postSession({step:'guest',allowStart:true},durable);assert.deepEqual(await response.json(),{step:'signed-in',remainingMs:43140000});assert.equal(response.headers.get('Set-Cookie'),null);advance(60000);assert.deepEqual(await(await postSession({step:'session'},durable)).json(),{step:'signed-in',remainingMs:43080000});
+}));
+test('absolute server session expires and cannot be renewed by refresh or guest entry',()=>fixture(async({durable,advance,counts})=>{
+ advance(43200000);const response=await postSession({step:'guest',allowStart:true},durable);assert.deepEqual(await response.json(),{step:'signed-out'});assert.match(response.headers.get('Set-Cookie'),/session=;.*Max-Age=0/);assert.deepEqual(counts(),{refreshes:0,rpcCalls:0});
+}));
+test('provider token refresh retains original absolute deadline and verifies exact native membership',()=>fixture(async({durable,advance,expireAccess,counts})=>{
+ advance(3600000);expireAccess();const response=await postSession({step:'session'},durable);assert.deepEqual(await response.clone().json(),{step:'signed-in',remainingMs:39600000});assert.deepEqual(counts(),{refreshes:1,rpcCalls:2});assert.match(response.headers.get('Set-Cookie'),/Max-Age=39600;/);assert.ok(!JSON.stringify(await response.clone().json()).includes('access'));
+}));
+test('revoked product session fails closed without refreshing provider or creating a new trial',()=>fixture(async({durable,revoke,counts})=>{
+ revoke();const response=await postSession({step:'guest',allowStart:true},durable);assert.deepEqual(await response.json(),{step:'signed-out'});assert.deepEqual(counts(),{refreshes:0,rpcCalls:1});
+}));
+test('tampered/wrong-key sessionCookies fail closed before provider requests',()=>fixture(async({durable,counts})=>{
+ const at=durable.indexOf('=')+1;const changed=durable.slice(0,at)+(durable[at]==='A'?'B':'A')+durable.slice(at+1);for(const c of[changed,durable]){const r=await postSession({step:'session'},c,c===durable?{ACCOUNT_SECRET:'other-product-key'}:{});assert.deepEqual(await r.json(),{step:'signed-out'});}assert.deepEqual(counts(),{refreshes:0,rpcCalls:0});
+}));
+test('provider outages preserve encrypted cookie but do not grant an unverified session',()=>fixture(async({durable})=>{
+ const r=await postSession({step:'session'},durable);assert.equal(r.status,503);assert.equal(r.headers.get('Set-Cookie'),null);assert.deepEqual(await r.json(),{error:'account-unavailable'});
+},{unavailable:true}));
+test('refresh cannot switch the verified subject',()=>fixture(async({durable,expireAccess,counts})=>{expireAccess();assert.deepEqual(await(await postSession({step:'session'},durable)).json(),{step:'signed-out'});assert.deepEqual(counts(),{refreshes:1,rpcCalls:1});},{swapSubject:true}));
+test('session probe never creates a guest or contacts the provider without a durable cookie',async()=>{const f=mock.method(globalThis,'fetch',()=>{throw Error('Unexpected provider request');});try{const r=await postSession({step:'session'});assert.deepEqual(await r.json(),{step:'signed-out'});assert.equal(r.headers.get('Set-Cookie'),null);}finally{f.mock.restore();}});
+
+test('product sign-out clears only its durable browser cookie without provider-wide logout or guest renewal',async()=>{
+ const intercepted=mock.method(globalThis,'fetch',()=>{throw Error('No provider logout or user mutation allowed');});
+ try{const response=await postSession({step:'sign-out'});assert.deepEqual(await response.json(),{step:'signed-out'});assert.match(response.headers.get('Set-Cookie'),/^__Host-adiguncabinlighting-session=;.*Max-Age=0/);assert.ok(!response.headers.get('Set-Cookie').includes('-trial'));}finally{intercepted.mock.restore();}
+});
