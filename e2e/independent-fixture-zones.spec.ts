@@ -1,4 +1,4 @@
-import { expect, test } from './account-fixture';
+import { expect, test, useStandardRendering } from './account-fixture';
 import { mkdir } from 'node:fs/promises';
 import { makeDefaultZones, PRESETS } from '../src/scene-engine';
 
@@ -29,6 +29,7 @@ test('GLB locator fixtures remain cabin-specific, individually selectable, and i
     await route.continue();
   });
   await page.goto('/studio');
+  await useStandardRendering(page);
   await expect(page.getByRole('heading', { name: 'Cabin digital twin' })).toBeVisible();
   const canvas = page.locator('canvas.cabin-webgl-canvas');
   await expect(canvas).toHaveAttribute('data-cabin-profile', 'gulfstream-g650er');

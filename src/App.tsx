@@ -242,12 +242,22 @@ function CabinDrawing({ zones, selected, onSelect, compact = false, config = DEF
   );
 }
 
-function Brand({ small = false, corporateLogo = false }: { small?: boolean; corporateLogo?: boolean }) {
-  return <a className={`brand ${small ? 'brand-small' : ''}`} href="/" aria-label="AdigunCabinLighting home">
+function Brand({ small = false, corporateLogo = true }: { small?: boolean; corporateLogo?: boolean }) {
+  return <a className={`brand ${small ? 'brand-small' : ''}`} href="https://hephzibahbehulah.com/" aria-label="Hephzibah Behulah home">
     {corporateLogo && <img className="brand-company-logo" src="/assets/corporate/hephzibah-behulah-official.jpg" alt="Hephzibah Behulah" width="1280" height="360" />}
     <span className="brand-rule" aria-hidden="true" />
     <span className="brand-text"><strong>Adigun<span>Cabin</span>Lighting</strong><small>BY HB ELEKTRONIKER</small></span>
   </a>;
+}
+
+const COMPANY_BRANDS = [["⚡", "Elektroniker"], ["📈", "Trading"], ["🤖", "AI"], ["✝️", "Evangelist"], ["🏛️", "Politics"]] as const;
+const COMPANY_LINKS = [["Contact", "https://hephzibahbehulah.com/contact"], ["About", "https://hephzibahbehulah.com/about"], ["Website", "https://hephzibahbehulah.com/"], ["GitHub", "https://github.com/HephzibahBehulah"], ["Facebook", "https://www.facebook.com/Hephzibahbehulah/"], ["X", "https://x.com/HephzibaBehulah"], ["Instagram", "https://www.instagram.com/hephzibahbehulah/"], ["TikTok", "https://www.tiktok.com/@hephzibahbhehulah"], ["LinkedIn", "https://www.linkedin.com/in/isaacoluwoleadigun/"]] as const;
+function CompanyBrands({ label }: { label: string }) {
+  return <nav className="product-company-brands landing-identity-brands" aria-label={label}>{COMPANY_BRANDS.map(([icon, name]) => <a key={name} href={`https://hephzibahbehulah.com/products?brand=${name}`} aria-label={name} title={name}><span aria-hidden="true">{icon}</span><span className="company-brand-name">{name}</span></a>)}</nav>;
+}
+function CompanyLinks({ label, locale, compact = false }: { label: string; locale: AppLocale; compact?: boolean }) {
+  const translated = {en: ["Contact", "About", "Website"], de: ["Kontakt", "Über uns", "Website"], yo: ["Kàn sí wa", "Nípa wa", "Ojú òpó wẹ́ẹ̀bù"], pcm: ["Contact", "About us", "Website"]}[locale];
+  return <nav className={compact ? "product-company-links compact" : "landing-footer-links"} aria-label={label}>{COMPANY_LINKS.map(([name, href], index) => <a key={name} href={href} target="_blank" rel="noopener noreferrer">{index < 3 ? translated[index] : name}</a>)}</nav>;
 }
 
 const LANDING_COPY = {
@@ -569,11 +579,11 @@ function Landing() {
   const [locale, setLocale] = useState<LandingLocale>(readAppLocale);
   const text = LANDING_COPY[locale];
   return <main className="landing" lang={locale}>
-    <header className="landing-nav"><div className="landing-identity"><Brand corporateLogo /><nav className="landing-identity-brands" aria-label={text.companyLinks}>{[["⚡ Elektroniker", "Elektroniker"], ["📈 Trading", "Trading"], ["🤖 AI", "AI"], ["✝️ Evangelist", "Evangelist"], ["🏛️ Politics", "Politics"]].map(([label, brand]) => <a key={brand} href={`https://hephzibahbehulah.com/products?brand=${brand}`}>{label}</a>)}</nav></div>
+    <header className="landing-nav"><div className="landing-identity"><Brand corporateLogo /><CompanyBrands label={text.companyLinks} /></div>
       <nav aria-label={text.navLabel}><a href="#capabilities">{text.nav[0]}</a><a href="#engineering">{text.nav[1]}</a><a href="#safety">{text.nav[2]}</a></nav>
       <label className="landing-language"><select className="landing-locale" aria-label={text.language} value={locale} onChange={(event) => { const next = event.target.value as LandingLocale; setLocale(next); saveAppLocale(next); }}><option value="en">English</option><option value="de">Deutsch</option><option value="yo">Yorùbá</option><option value="pcm">Nigerian Pidgin</option></select></label>
-      <a className="button button-primary nav-cta" href="/studio">{text.open} <ArrowRight size={16} /></a>
       <a className="icon-button landing-account" href="/studio/?account=1" aria-label={accountLabel[locale]} title={accountLabel[locale]}><UserRound size={18} aria-hidden="true" /></a>
+      <a className="button button-primary nav-cta" href="/studio">{text.open} <ArrowRight size={16} /></a>
     </header>
     <section className="landing-hero">
       <div className="hero-copy">
@@ -600,13 +610,7 @@ function Landing() {
         <img src="/assets/corporate/hephzibah-behulah-official.jpg" alt="Hephzibah Behulah" width="1280" height="360" />
         <span><strong>HEPHZIBAH BEHULAH</strong><small className="landing-brand-links">{[["⚡ Elektroniker", "Elektroniker"], ["📈 Trading", "Trading"], ["🤖 AI", "AI"], ["✝️ Evangelist", "Evangelist"], ["🏛️ Politics", "Politics"]].map(([label, brand]) => <a key={brand} href={`https://hephzibahbehulah.com/products?brand=${brand}`}>{label}</a>)}</small></span>
       </div>
-      <nav className="landing-footer-links" aria-label={text.companyLinks}>
-        <a href="https://hephzibahbehulah.com/" target="_blank" rel="noopener noreferrer">{text.website}</a>
-        <a href="https://www.facebook.com/Hephzibahbehulah/" target="_blank" rel="noopener noreferrer">Facebook</a>
-        <a href="https://x.com/HephzibaBehulah" target="_blank" rel="noopener noreferrer">X</a>
-        <a href="https://www.instagram.com/hephzibahbehulah/" target="_blank" rel="noopener noreferrer">Instagram</a>
-        <a href="https://www.tiktok.com/@hephzibahbhehulah" target="_blank" rel="noopener noreferrer">TikTok</a>
-      </nav>
+      <CompanyLinks locale={locale} label={text.companyLinks} />
       <span className="landing-footer-copyright">© 2026 HEPHZIBAH BEHULAH</span>
     </footer>
   </main>;
@@ -1216,7 +1220,7 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
   };
 
   return <main ref={(node) => { if (node) node.inert = blocked; }} className="studio-shell" data-active-tab={tab} lang={locale}>
-    <header className="studio-topbar"><Brand />
+    <header className="studio-topbar"><div className="product-company-identity"><Brand /><CompanyBrands label={LANDING_COPY[locale].companyLinks} /></div>
       <div className="top-spacer" />
       <div className="top-actions"><span className="mode-pill compact-mode" title={t('offlineStatus')}><i className="status-pulse" /> {t('offlineShort')}</span><button className="button button-quiet button-sm top-save" onClick={saveScene}><Save size={15} /> {t('saveScene')}</button><button className="button button-primary button-sm top-export" onClick={() => void exportCabin4K()}><Download size={15} /> {t('export')}</button><button className="icon-button" title={t('help')} aria-label={t('help')} onClick={() => setNotice(t('studioHelp'))}><CircleHelp size={18} /></button>
         <button type="button" className="icon-button" title={accountLabel[locale]} aria-label={accountLabel[locale]} aria-haspopup="dialog" onClick={onAccount}><UserRound size={18} aria-hidden="true" /></button>
@@ -1332,7 +1336,7 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
     <input ref={importRef} type="file" accept="application/json,.json" className="visually-hidden" aria-label={t('importVersionedScene')} onChange={(e) => void importScene(e.target.files?.[0])} />
     <input ref={scenarioImportRef} type="file" accept="application/json,.json" className="visually-hidden" aria-label={t('importScenarioJson')} onChange={(e) => void importScenario(e.target.files?.[0])} />
     {notice && <div className="toast" role="status"><Check size={15} />{notice}<button aria-label={t('dismissNotice')} onClick={() => setNotice('')}><X size={14} /></button></div>}
-  </main>;
+  <footer className="product-studio-footer"><a href="/">AdigunCabinLighting</a><CompanyLinks compact locale={locale} label={LANDING_COPY[locale].companyLinks} /></footer></main>;
 }
 
 function formatTime(seconds: number) {
