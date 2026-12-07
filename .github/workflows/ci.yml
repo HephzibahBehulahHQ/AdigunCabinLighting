@@ -32,6 +32,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test
+      - name: Verify trusted production release guards
+        run: node --test scripts/production-release-guard.test.mjs
       - run: node --test cloudflare/account.test.mjs
       - run: npm run build
       - name: Inspect static release for gateway code and credentials
