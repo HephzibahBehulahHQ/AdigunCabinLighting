@@ -2,9 +2,14 @@ name: Deploy production Cloudflare Worker
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: cloudflare-production
@@ -12,17 +17,32 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     environment: cloudflare-production
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the exact validated main source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - name: Verify current trusted validated source before building
+        run: node scripts/production-release-guard.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: npm ci
       - run: npm run build
+      - name: Refuse superseded source immediately before publication
+        run: node scripts/production-release-guard.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: npx --yes wrangler@4 deploy --env production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
