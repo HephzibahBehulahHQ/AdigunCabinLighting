@@ -23,7 +23,7 @@ export async function signInStudio(page: Page) {
     if (body.step === 'begin' && body.mode === 'sign-in') {
       await route.fulfill({ json: { step: 'verify' } });
     } else if (body.step === 'verify' && body.code === '123456') {
-      await route.fulfill({ json: { step: 'signed-in' } });
+      await route.fulfill({ json: { step: 'signed-in', remainingMs: 43200000 } });
     } else {
       await route.fallback();
     }

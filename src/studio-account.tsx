@@ -1,5 +1,5 @@
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
 type Mode = 'sign-in' | 'register' | 'reset-password';
 type Guest = 'checking' | 'active' | 'expired' | 'unavailable';
@@ -35,29 +35,62 @@ function requestGuest() {
 
 export function useStudioAccess() {
   const [guest, setGuest] = useState<Guest>('checking');
-  const [signedIn, setSignedIn] = useState(false);
+  const [sessionDeadline, setSessionDeadline] = useState(0);
+  const [sessionEnded, setSessionEnded] = useState(false);
   const [retry, setRetry] = useState(0);
+  const revision = useRef(0);
+  const deadlineRef = useRef(0);
+  const signedIn = sessionDeadline > 0;
+  const acceptSession = useCallback((remainingMs: unknown) => {
+    if (typeof remainingMs !== 'number' || !Number.isInteger(remainingMs) || remainingMs <= 0 || remainingMs > 12 * 60 * 60_000) throw new Error('Invalid account session deadline');
+    revision.current++;
+    setSessionEnded(false);
+    deadlineRef.current = Date.now() + remainingMs;
+    setSessionDeadline(deadlineRef.current);
+  }, []);
   useEffect(() => {
     let active = true;
     let timer: number | undefined;
+    const startedRevision = revision.current;
     void requestGuest().then(({ step, remainingMs }) => {
-      if (!active) return;
-      if (step !== 'guest' || typeof remainingMs !== 'number' || !Number.isInteger(remainingMs) || remainingMs < 0 || remainingMs > 240000) {
-        throw new Error('Invalid guest deadline');
-      }
+      if (!active || startedRevision !== revision.current) return;
+      if (step === 'signed-in') { acceptSession(remainingMs); setGuest('expired'); return; }
+      if (step === 'signed-out') { setSessionEnded(true); setGuest('expired'); return; }
+      if (step !== 'guest' || typeof remainingMs !== 'number' || !Number.isInteger(remainingMs) || remainingMs < 0 || remainingMs > 240000) throw new Error('Invalid guest deadline');
       setGuest(remainingMs > 0 ? 'active' : 'expired');
       if (remainingMs > 0) timer = window.setTimeout(() => setGuest('expired'), remainingMs);
-    }).catch(() => { if (active) setGuest('unavailable'); });
+    }).catch(() => { if (active && startedRevision === revision.current) setGuest('unavailable'); });
     return () => { active = false; window.clearTimeout(timer); };
-  }, [retry]);
+  }, [retry, acceptSession]);
   useEffect(() => {
-    if (!signedIn) return;
-    const timer = window.setTimeout(() => setSignedIn(false), 12 * 60 * 60 * 1000);
-    return () => window.clearTimeout(timer);
-  }, [signedIn]);
+    if (!sessionDeadline) return;
+    const timer = window.setTimeout(() => { if (deadlineRef.current !== sessionDeadline) return; revision.current++; deadlineRef.current = 0; setSessionDeadline(0); setSessionEnded(true); setGuest('expired'); }, Math.max(0, sessionDeadline - Date.now()));
+    let checking = false;
+    const recheck = async () => {
+      if (document.hidden || checking) return;
+      checking = true;
+      const startedRevision = revision.current;
+      try {
+        const result = await request({ step: 'session' });
+        if (startedRevision !== revision.current) return;
+        if (result.step === 'signed-in') acceptSession(result.remainingMs);
+        else { revision.current++; deadlineRef.current = 0; setSessionDeadline(0); setSessionEnded(true); setGuest('expired'); }
+      } catch {
+        if (startedRevision === revision.current) { revision.current++; deadlineRef.current = 0; setSessionDeadline(0); setSessionEnded(true); setGuest('unavailable'); }
+      } finally { checking = false; }
+    };
+    window.addEventListener('focus', recheck);
+    document.addEventListener('visibilitychange', recheck);
+    return () => { window.clearTimeout(timer); window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
+  }, [sessionDeadline, acceptSession]);
   return {
-    guest, signedIn, setSignedIn, locked: !signedIn && guest !== 'active',
-    retryGuest: () => { setGuest('checking'); setRetry((count) => count + 1); },
+    guest, signedIn, sessionEnded, acceptSession,
+    signOut: async () => {
+      const result = await request({ step: 'sign-out' });
+      if (result.step !== 'signed-out') throw new Error('Could not sign out.');
+      revision.current++; deadlineRef.current = 0; setSessionDeadline(0); setSessionEnded(true); setGuest('expired');
+    }, locked: !signedIn && guest !== 'active',
+    retryGuest: () => { revision.current++; setGuest('checking'); setRetry((count) => count + 1); },
   };
 }
 
@@ -89,7 +122,7 @@ export function CabinAccount({
       }
       const result = await request({ step: 'verify', code });
       if (result.step === 'signed-in') {
-        access.setSignedIn(true);
+        access.acceptSession(result.remainingMs);
         close();
       } else if (result.step === 'registered') {
         setMessage('Account verified. Sign in with your CabinLighting password and a fresh email code.');
@@ -110,9 +143,9 @@ export function CabinAccount({
   return <div className="cabin-account-backdrop">
     <section className="cabin-account" role="dialog" aria-modal="true" aria-labelledby="cabin-account-heading">
       <h2 ref={heading} id="cabin-account-heading" tabIndex={-1}>CabinLighting account</h2>
-      <p>{access.locked ? access.guest === 'expired' ? 'Your four-minute Studio trial has ended.' : access.guest === 'unavailable' ? 'Could not verify guest access.' : 'Checking Studio access…' : 'Use your CabinLighting password and an email code to sign in.'}</p>
+      <p>{access.locked ? access.guest === 'expired' ? access.sessionEnded ? 'Sign in again to continue your CabinLighting project.' : 'Your four-minute Studio trial has ended.' : access.guest === 'unavailable' ? 'Could not verify Studio access.' : 'Checking Studio access…' : 'Use your CabinLighting password and an email code to sign in.'}</p>
       {access.guest === 'unavailable' && <button className="button button-outline" onClick={access.retryGuest}>Retry Studio access</button>}
-      {access.signedIn ? <button className="button button-outline" onClick={() => { access.setSignedIn(false); close(); }}>Sign out</button> :
+      {access.signedIn ? <button className="button button-outline" disabled={busy} onClick={() => { void (async () => { setBusy(true); try { await access.signOut(); close(); } catch { setMessage('Could not sign out. Try again.'); } finally { setBusy(false); } })(); }}>Sign out</button> :
         <form onSubmit={(event) => void submit(event)}>
           {waiting ? <label>Email code<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" maxLength={10} value={code} onChange={(event) => setCode(event.target.value)} /></label> : <>
             <label>Email<input required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
