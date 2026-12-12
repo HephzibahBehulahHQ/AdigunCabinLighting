@@ -62,9 +62,11 @@ for (const [width, height] of [[1440,900],[390,844],[320,568],[568,320],[844,390
     expect(scenario.scenes[0].keyframes.at(-1).targets.left_sidewall.r).toBe(100);
     await page.getByRole('button',{name:'Company links',exact:true}).click();
     await expect(page.getByRole('link',{name:'Contact',exact:true})).toBeVisible();
-    await page.getByRole('button',{name:'×',exact:true}).click();
     await page.getByRole('button',{name:'Capabilities',exact:true}).click();
     await expect(page.locator('.landing-reference')).toBeVisible();
+    const reference = (await page.locator('.landing-reference').boundingBox())!;
+    const expandedFooter = (await page.locator('.landing-footer').boundingBox())!;
+    expect(reference.y + reference.height).toBeLessThanOrEqual(expandedFooter.y + 1);
     await page.keyboard.press('Escape');
     await expect(page.locator('.landing-reference')).toBeHidden();
   });
