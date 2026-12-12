@@ -8,7 +8,7 @@ export const PREFERENCE_COPY = {
   en: { theme: 'Theme', dark: 'Dark', light: 'Light', language: 'Language', tools: 'Language, theme and search', search: 'Search Studio', hint: 'Search native tools, zones, scenes or the current project.', empty: 'No matching native results.', close: 'Close Studio tools', results: 'results' },
   de: { theme: 'Darstellung', dark: 'Dunkel', light: 'Hell', language: 'Sprache', tools: 'Sprache, Darstellung und Suche', search: 'Studio durchsuchen', hint: 'Native Werkzeuge, Zonen, Szenen oder das aktuelle Projekt suchen.', empty: 'Keine passenden Ergebnisse.', close: 'Studio-Werkzeuge schließen', results: 'Ergebnisse' },
   yo: { theme: 'Àwọ̀ ojú ewé', dark: 'Dúdú', light: 'Ìmọ́lẹ̀', language: 'Èdè', tools: 'Èdè, àwọ̀ ojú ewé àti ìwádìí', search: 'Wa nínú Studio', hint: 'Wa irinṣẹ́, agbègbè, scene tàbí iṣẹ́ tó ṣí sílẹ̀.', empty: 'Kò sí àbájáde tó bá ìwádìí mu.', close: 'Pa àwọn irinṣẹ́ Studio mọ́', results: 'àbájáde' },
-  pcm: { theme: 'Theme', dark: 'Dark', light: 'Light', language: 'Language', tools: 'Language, theme and search', search: 'Search Studio', hint: 'Search real tools, zones, scenes or di project wey open.', empty: 'No native result match dis search.', close: 'Close Studio tools', results: 'results' },
+  pcm: { theme: 'How e go look', dark: 'Dark', light: 'Light', language: 'Language', tools: 'Language, how e go look and search', search: 'Find things for Studio', hint: 'Find real tools, zones, scenes or di project wey open.', empty: 'No native result match wetin you find.', close: 'Close di Studio tools', results: 'results' },
 } as const;
 
 export function useAppearance() {
