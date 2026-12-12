@@ -41,6 +41,7 @@ test('landing exposes the real preview and a rightmost studio entry with complet
   for(const name of brands) await expect(header.getByRole('link',{name,exact:true})).toBeVisible();
   const studio=header.getByRole('link',{name:'Open Studio',exact:true});
   expect((await studio.boundingBox())!.x).toBeGreaterThan((await header.locator('.landing-account').boundingBox())!.x);
+  await page.getByRole('button', {name:'Company links', exact:true}).click();
   for(const name of ['Contact','About','Website','GitHub','Facebook','X','Instagram','TikTok','LinkedIn']) await expect(page.locator('.landing-footer-links').getByRole('link',{name,exact:true})).toBeVisible();
   await studio.click();await expect(page).toHaveURL(/\/studio\/?$/);await expect(page.getByRole('heading',{name:'Cabin digital twin'})).toBeVisible();
   await page.goBack();await expect(page.getByRole('heading',{name:'AdigunCabinLighting',exact:true})).toBeVisible();
