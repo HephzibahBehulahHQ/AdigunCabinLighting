@@ -170,3 +170,8 @@
  .landing .landing-nav .landing-account{grid-column:3;grid-row:2}
  .landing .landing-nav .nav-cta{grid-column:4;grid-row:2}
 }
+/* Reference occupies the same reserved content track, including when contacts expand. */
+.landing .landing-nav{grid-area:1/1}
+.landing .landing-hero{grid-area:2/1}
+.landing .landing-reference{position:relative;inset:auto;grid-area:2/1;min-height:0;margin:6px;max-width:calc(100% - 12px)}
+.landing .landing-footer{grid-area:3/1}
