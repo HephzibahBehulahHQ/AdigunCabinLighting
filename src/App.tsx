@@ -576,11 +576,18 @@ const accountLabel: Record<AppLocale, string> = {
 };
 
 function Landing() {
+  const [reference, setReference] = useState(false);
+  const [contacts, setContacts] = useState(false);
+  useEffect(() => {
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") { setReference(false); setContacts(false); } };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, []);
   const [locale, setLocale] = useState<LandingLocale>(readAppLocale);
   const text = LANDING_COPY[locale];
   return <main className="landing" lang={locale}>
     <header className="landing-nav"><div className="landing-identity"><Brand corporateLogo /><CompanyBrands label={text.companyLinks} /></div>
-      <nav aria-label={text.navLabel}><a href="#capabilities">{text.nav[0]}</a><a href="#engineering">{text.nav[1]}</a><a href="#safety">{text.nav[2]}</a></nav>
+      <button className="button button-quiet landing-reference-toggle" aria-expanded={reference} onClick={() => setReference(!reference)}>{reference ? "×" : text.nav[0]}</button>
       <label className="landing-language"><select className="landing-locale" aria-label={text.language} value={locale} onChange={(event) => { const next = event.target.value as LandingLocale; setLocale(next); saveAppLocale(next); }}><option value="en">English</option><option value="de">Deutsch</option><option value="yo">Yorùbá</option><option value="pcm">Nigerian Pidgin</option></select></label>
       <a className="icon-button landing-account" href="/studio/?account=1" aria-label={accountLabel[locale]} title={accountLabel[locale]}><UserRound size={18} aria-hidden="true" /></a>
       <a className="button button-primary nav-cta" href="/studio">{text.open} <ArrowRight size={16} /></a>
@@ -597,6 +604,7 @@ function Landing() {
         <div className="hero-art-bottom"><span>{text.zoneMap}</span><span>{text.notConnected}</span></div>
       </div>
     </section>
+    <aside className="landing-reference" hidden={!reference}><button className="button button-outline" onClick={() => setReference(false)} aria-label="Close reference">×</button>
     <section className="landing-ribbon" aria-label={text.statusLabel}><span><span className="status-pulse" /> {text.ribbon[0]}</span><span>{text.ribbon[1]}</span><span>{text.ribbon[2]}</span><span>{text.ribbon[3]}</span></section>
     <section className="landing-section" id="capabilities"><div className="section-heading"><div><div className="eyebrow">{text.sectionEyebrow}</div><h2>{text.sectionTitle} <em>{text.atmosphere}</em></h2></div><p>{text.sectionBody}</p></div>
       <div className="capability-grid">
@@ -605,12 +613,14 @@ function Landing() {
     </section>
     <section className="engineering-band" id="engineering"><div className="engineering-mark"><Gauge size={24} /></div><div><div className="eyebrow">{text.engineeringEyebrow}</div><h2>{text.engineeringTitle}</h2><p>{text.engineeringBody}</p></div><a href="/studio" className="button button-quiet">{text.exploreStudio} <ArrowRight size={16} /></a></section>
     <section className="safety-section" id="safety"><ShieldCheck size={18} /><div><strong>{text.safetyTitle}</strong><p>{text.safetyBody}</p></div><a href="/studio">{text.review} <ArrowRight size={14} /></a></section>
+    </aside>
     <footer className="landing-footer" aria-label={text.companyLinks}>
       <div className="landing-footer-brand">
         <img src="/assets/corporate/hephzibah-behulah-official.jpg" alt="Hephzibah Behulah" width="1280" height="360" />
         <span><strong>HEPHZIBAH BEHULAH</strong><small className="landing-brand-links">{[["⚡ Elektroniker", "Elektroniker"], ["📈 Trading", "Trading"], ["🤖 AI", "AI"], ["✝️ Evangelist", "Evangelist"], ["🏛️ Politics", "Politics"]].map(([label, brand]) => <a key={brand} href={`https://hephzibahbehulah.com/products?brand=${brand}`}>{label}</a>)}</small></span>
       </div>
-      <CompanyLinks locale={locale} label={text.companyLinks} />
+      <button className="button button-quiet landing-contacts-toggle" aria-expanded={contacts} onClick={() => setContacts(!contacts)}>{contacts ? "×" : text.companyLinks}</button>
+      {contacts && <CompanyLinks locale={locale} label={text.companyLinks} />}
       <span className="landing-footer-copyright">© 2026 HEPHZIBAH BEHULAH</span>
     </footer>
   </main>;
