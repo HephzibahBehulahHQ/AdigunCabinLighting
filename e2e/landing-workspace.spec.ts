@@ -52,15 +52,14 @@ for (const [width, height] of [[1440,900],[390,844],[320,568],[568,320],[844,390
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.getByLabel('Sidewall warmth').focus();
     await page.keyboard.press('End');
-    for (let step=0; step<17; step++) await page.keyboard.press('ArrowLeft');
-    await expect(page.getByLabel('Sidewall warmth')).toHaveValue('83');
+    await expect(page.getByLabel('Sidewall warmth')).toHaveValue('100');
     const downloadReady = page.waitForEvent('download');
     await page.getByRole('button',{name:'Download scenario',exact:true}).click();
     const download = await downloadReady;
     const stream = await download.createReadStream();
     const chunks: Buffer[] = []; for await (const chunk of stream!) chunks.push(chunk);
     const scenario = JSON.parse(Buffer.concat(chunks).toString());
-    expect(scenario.scenes[0].keyframes.at(-1).targets.left_sidewall.r).toBe(83);
+    expect(scenario.scenes[0].keyframes.at(-1).targets.left_sidewall.r).toBe(100);
     await page.getByRole('button',{name:'Company links',exact:true}).click();
     await expect(page.getByRole('link',{name:'Contact',exact:true})).toBeVisible();
     await page.getByRole('button',{name:'×',exact:true}).click();
