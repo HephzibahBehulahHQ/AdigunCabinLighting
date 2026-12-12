@@ -178,3 +178,6 @@
 .landing[data-reference="true"] .landing-hero{visibility:hidden}
 /* The older account stylesheet hid Studio below 520px; reserve its real target. */
 .landing .landing-nav .nav-cta{display:inline-flex}
+
+.landing .landing-nav .landing-reference-nav{display:flex;margin:0;gap:0;flex:none}
+@media(max-width:680px) and (min-height:451px){.landing .landing-nav .landing-reference-nav{grid-column:2;grid-row:2}}

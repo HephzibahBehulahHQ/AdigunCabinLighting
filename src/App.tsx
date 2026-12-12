@@ -568,6 +568,8 @@ function LandingCabinExperience({ locale }: { locale: AppLocale }) {
   </div>;
 }
 
+const referenceCloseLabel: Record<AppLocale, string> = { en: 'Close reference', de: 'Referenz schließen', yo: 'Pa àlàyé mọ́', pcm: 'Close dis reference' };
+
 const accountLabel: Record<AppLocale, string> = {
   en: 'CabinLighting account',
   de: 'CabinLighting-Konto',
@@ -587,7 +589,7 @@ function Landing() {
   const text = LANDING_COPY[locale];
   return <main className="landing" lang={locale} data-reference={reference}>
     <header className="landing-nav"><div className="landing-identity"><Brand corporateLogo /><CompanyBrands label={text.companyLinks} /></div>
-      <button className="button button-quiet landing-reference-toggle" aria-expanded={reference} onClick={() => setReference(!reference)}>{reference ? "×" : text.nav[0]}</button>
+      <nav className="landing-reference-nav" aria-label={text.navLabel}><button className="button button-quiet landing-reference-toggle" aria-label={text.nav[0]} aria-expanded={reference} onClick={() => setReference(!reference)}>{reference ? "×" : text.nav[0]}</button></nav>
       <label className="landing-language"><select className="landing-locale" aria-label={text.language} value={locale} onChange={(event) => { const next = event.target.value as LandingLocale; setLocale(next); saveAppLocale(next); }}><option value="en">English</option><option value="de">Deutsch</option><option value="yo">Yorùbá</option><option value="pcm">Nigerian Pidgin</option></select></label>
       <a className="icon-button landing-account" href="/studio/?account=1" aria-label={accountLabel[locale]} title={accountLabel[locale]}><UserRound size={18} aria-hidden="true" /></a>
       <a className="button button-primary nav-cta" href="/studio">{text.open} <ArrowRight size={16} /></a>
@@ -604,7 +606,7 @@ function Landing() {
         <div className="hero-art-bottom"><span>{text.zoneMap}</span><span>{text.notConnected}</span></div>
       </div>
     </section>
-    <aside className="landing-reference" hidden={!reference}><button className="button button-outline" onClick={() => setReference(false)} aria-label="Close reference">×</button>
+    <aside className="landing-reference" hidden={!reference}><button className="button button-outline" onClick={() => setReference(false)} aria-label={referenceCloseLabel[locale]}>×</button>
     <section className="landing-ribbon" aria-label={text.statusLabel}><span><span className="status-pulse" /> {text.ribbon[0]}</span><span>{text.ribbon[1]}</span><span>{text.ribbon[2]}</span><span>{text.ribbon[3]}</span></section>
     <section className="landing-section" id="capabilities"><div className="section-heading"><div><div className="eyebrow">{text.sectionEyebrow}</div><h2>{text.sectionTitle} <em>{text.atmosphere}</em></h2></div><p>{text.sectionBody}</p></div>
       <div className="capability-grid">
@@ -619,7 +621,7 @@ function Landing() {
         <img src="/assets/corporate/hephzibah-behulah-official.jpg" alt="Hephzibah Behulah" width="1280" height="360" />
         <span><strong>HEPHZIBAH BEHULAH · Elektroniker</strong><small className="landing-brand-links">{[["⚡ Elektroniker", "Elektroniker"], ["📈 Trading", "Trading"], ["🤖 AI", "AI"], ["✝️ Evangelist", "Evangelist"], ["🏛️ Politics", "Politics"]].map(([label, brand]) => <a key={brand} href={`https://hephzibahbehulah.com/products?brand=${brand}`}>{label}</a>)}</small></span>
       </div>
-      <button className="button button-quiet landing-contacts-toggle" aria-expanded={contacts} onClick={() => setContacts(!contacts)}>{contacts ? "×" : text.companyLinks}</button>
+      <button className="button button-quiet landing-contacts-toggle" aria-label={text.companyLinks} aria-expanded={contacts} onClick={() => setContacts(!contacts)}>{contacts ? "×" : text.companyLinks}</button>
       {contacts && <CompanyLinks locale={locale} label={text.companyLinks} />}
       <span className="landing-footer-copyright">© 2026 HEPHZIBAH BEHULAH</span>
     </footer>

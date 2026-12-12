@@ -2,6 +2,8 @@ import { expect, test } from './account-fixture';
 
 for (const width of [320, 390, 768, 1440]) {
   test(`landing keeps the cabin and its editable controls together at ${width}px`, async ({ page }) => {
+    // Native HQ rendering on shared software-WebGL runners can exceed the default thirty-second test budget.
+    test.setTimeout(90_000);
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     for (const brand of await page.locator('.landing-identity-brands a').all()) {
@@ -39,6 +41,8 @@ for (const width of [320, 390, 768, 1440]) {
 
 for (const [width, height] of [[1440,900],[390,844],[320,568],[568,320],[844,390]]) {
   test(`fixed landing reserves company chrome and every primary control at ${width}x${height}`, async ({page}) => {
+    // Keep every real rendering/export/disclosure assertion with a bounded native-render budget.
+    test.setTimeout(90_000);
     await page.setViewportSize({width,height});
     await page.goto('/');
     await expect(page.getByTestId('landing-live-cabin').locator('canvas')).toBeVisible({timeout:30000});

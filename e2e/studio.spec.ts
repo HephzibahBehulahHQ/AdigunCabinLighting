@@ -30,17 +30,25 @@ test('landing page locale selector switches every public landing section', async
   await expect(landing).toHaveAttribute('lang', 'de');
   await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Gestalte deine erste Kabinenszene', exact: true })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button').click();
   await expect(page.getByRole('heading', { name: 'Gestaltungsabsicht, klar abgegrenzt.' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   await locale.selectOption('yo');
   await expect(landing).toHaveAttribute('lang', 'yo');
   await expect(page.getByRole('heading', { name: 'Ṣe scene àgọ́ àkọ́kọ́ rẹ', exact: true })).toBeVisible();
+  await page.locator('.landing-reference-toggle').click();
+  await expect(page.locator('.landing-reference')).toBeVisible();
   await expect(landing).toContainText('Kò sopọ̀ mọ́ ọkọ̀ òfurufú');
+  await page.keyboard.press('Escape');
 
   await locale.selectOption('pcm');
   await expect(landing).toHaveAttribute('lang', 'pcm');
   await expect(page.getByRole('heading', { name: 'Design your first cabin scene', exact: true })).toBeVisible();
+  await page.locator('.landing-reference-toggle').click();
+  await expect(page.locator('.landing-reference')).toBeVisible();
   await expect(landing).toContainText('E no connect to aircraft');
+  await page.keyboard.press('Escape');
 
   await locale.selectOption('en');
   await expect(landing).toHaveAttribute('lang', 'en');
