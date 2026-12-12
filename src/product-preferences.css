@@ -49,3 +49,6 @@ html[data-hb-theme="light"] body{background:#eef3f8;color:#14263c}
 
 [data-hb-theme="light"] .landing-lab-controls input[type="range"]{accent-color:#00667a}
 [data-hb-theme="light"] .panel input[type="range"]{background:linear-gradient(to right,var(--range-color,#805f0d) 0,var(--range-color,#805f0d) var(--range-fill,0%),#b8c8d6 var(--range-fill,0%),#b8c8d6 100%)}
+
+[data-hb-theme="light"] .landing-fixture-study summary{color:#17334e}
+[data-hb-theme="light"] .landing .art-caption{color:#d2edf5}
