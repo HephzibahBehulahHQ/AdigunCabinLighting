@@ -617,7 +617,7 @@ function Landing() {
     <footer className="landing-footer" aria-label={text.companyLinks}>
       <div className="landing-footer-brand">
         <img src="/assets/corporate/hephzibah-behulah-official.jpg" alt="Hephzibah Behulah" width="1280" height="360" />
-        <span><strong>HEPHZIBAH BEHULAH</strong><small className="landing-brand-links">{[["⚡ Elektroniker", "Elektroniker"], ["📈 Trading", "Trading"], ["🤖 AI", "AI"], ["✝️ Evangelist", "Evangelist"], ["🏛️ Politics", "Politics"]].map(([label, brand]) => <a key={brand} href={`https://hephzibahbehulah.com/products?brand=${brand}`}>{label}</a>)}</small></span>
+        <span><strong>HEPHZIBAH BEHULAH · Elektroniker</strong><small className="landing-brand-links">{[["⚡ Elektroniker", "Elektroniker"], ["📈 Trading", "Trading"], ["🤖 AI", "AI"], ["✝️ Evangelist", "Evangelist"], ["🏛️ Politics", "Politics"]].map(([label, brand]) => <a key={brand} href={`https://hephzibahbehulah.com/products?brand=${brand}`}>{label}</a>)}</small></span>
       </div>
       <button className="button button-quiet landing-contacts-toggle" aria-expanded={contacts} onClick={() => setContacts(!contacts)}>{contacts ? "×" : text.companyLinks}</button>
       {contacts && <CompanyLinks locale={locale} label={text.companyLinks} />}
