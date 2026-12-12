@@ -162,3 +162,11 @@
 }
 .landing .landing-nav{width:100%;margin:0;max-width:none}
 .landing .landing-hero{grid-template-columns:minmax(0,1fr);margin:0;max-width:none;align-items:stretch}
+@media(max-width:680px) and (min-height:451px){
+ .landing .landing-nav{grid-template-columns:minmax(0,1fr) auto auto auto}
+ .landing .landing-nav>.landing-identity{grid-row:1}
+ .landing .landing-nav .landing-language{grid-column:1;grid-row:2}
+ .landing .landing-nav .landing-reference-toggle{grid-column:2;grid-row:2}
+ .landing .landing-nav .landing-account{grid-column:3;grid-row:2}
+ .landing .landing-nav .nav-cta{grid-column:4;grid-row:2}
+}
