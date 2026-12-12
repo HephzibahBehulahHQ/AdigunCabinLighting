@@ -175,3 +175,4 @@
 .landing .landing-hero{grid-area:2/1}
 .landing .landing-reference{position:relative;inset:auto;grid-area:2/1;min-height:0;margin:6px;max-width:calc(100% - 12px)}
 .landing .landing-footer{grid-area:3/1}
+.landing[data-reference="true"] .landing-hero{visibility:hidden}

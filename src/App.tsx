@@ -585,7 +585,7 @@ function Landing() {
   }, []);
   const [locale, setLocale] = useState<LandingLocale>(readAppLocale);
   const text = LANDING_COPY[locale];
-  return <main className="landing" lang={locale}>
+  return <main className="landing" lang={locale} data-reference={reference}>
     <header className="landing-nav"><div className="landing-identity"><Brand corporateLogo /><CompanyBrands label={text.companyLinks} /></div>
       <button className="button button-quiet landing-reference-toggle" aria-expanded={reference} onClick={() => setReference(!reference)}>{reference ? "×" : text.nav[0]}</button>
       <label className="landing-language"><select className="landing-locale" aria-label={text.language} value={locale} onChange={(event) => { const next = event.target.value as LandingLocale; setLocale(next); saveAppLocale(next); }}><option value="en">English</option><option value="de">Deutsch</option><option value="yo">Yorùbá</option><option value="pcm">Nigerian Pidgin</option></select></label>
