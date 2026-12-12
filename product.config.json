@@ -15,7 +15,7 @@
   "features": {
     "languages": ["en", "de", "yo", "pcm"],
     "defaultLanguage": "en",
-    "themeSwitcher": false,
+    "themeSwitcher": true,
     "adigunBot": {
       "enabled": false,
       "displayName": "Adigun BOT",
@@ -23,13 +23,13 @@
       "actionsRequireConfirmation": true
     },
     "accounts": {
-      "enabled": false,
-      "provider": null,
-      "emailPassword": false,
+      "enabled": true,
+      "provider": "supabase",
+      "emailPassword": true,
       "profileAvatar": false,
       "guestAccess": {
-        "enabled": false,
-        "trialMinutes": null,
+        "enabled": true,
+        "trialMinutes": 4,
         "permanentSaving": false
       }
     },

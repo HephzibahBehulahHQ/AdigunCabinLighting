@@ -1,3 +1,5 @@
+import { cabinAccountCopy } from './account-copy';
+import { readAppLocale } from './studio-localization';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
@@ -123,6 +125,7 @@ export function useStudioAccess() {
 export function CabinAccount({
   access, close,
 }: { access: ReturnType<typeof useStudioAccess>; close: () => void }) {
+  const text = cabinAccountCopy(readAppLocale());
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
   const [mode, setMode] = useState<Mode>('sign-in');
@@ -142,9 +145,9 @@ export function CabinAccount({
         const clicked = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
         const action = clicked?.value === 'register' ? 'register' : mode;
         const result = await request({ step: 'begin', mode: action, email, password });
-        if (result.step !== 'verify') throw new Error('Could not request an email code.');
+        if (result.step !== 'verify') throw new Error(text.requestFailed);
         setWaiting(true);
-        setMessage('Enter the code sent to your email.');
+        setMessage(text.sent);
         return;
       }
       const result = await request({ step: 'verify', code });
@@ -152,14 +155,14 @@ export function CabinAccount({
         access.acceptSession(result.remainingMs);
         close();
       } else if (result.step === 'registered') {
-        setMessage('Account verified. Sign in with your CabinLighting password and a fresh email code.');
+        setMessage(text.registered);
       } else if (result.step === 'password-reset') {
-        setMessage('Password reset. Sign in with your new password.');
-      } else throw new Error('Could not verify the email code.');
+        setMessage(text.reset);
+      } else throw new Error(text.verifyFailed);
       setWaiting(false);
       setMode('sign-in');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not complete the account request.');
+      setMessage(error instanceof Error ? error.message : text.failed);
     } finally {
       setCode('');
       setPassword('');
@@ -169,31 +172,31 @@ export function CabinAccount({
 
   return <div className="cabin-account-backdrop">
     <section className="cabin-account" role="dialog" aria-modal="true" aria-labelledby="cabin-account-heading">
-      <h2 ref={heading} id="cabin-account-heading" tabIndex={-1}>CabinLighting account</h2>
-      <p>{access.locked ? access.guest === 'expired' ? access.sessionEnded ? 'Sign in again to continue your CabinLighting project.' : 'Your four-minute Studio trial has ended.' : access.guest === 'unavailable' ? 'Could not verify Studio access.' : 'Checking Studio access…' : 'Use your CabinLighting password and an email code to sign in.'}</p>
-      {access.guest === 'unavailable' && <button className="button button-outline" onClick={access.retryGuest}>Retry Studio access</button>}
-      {access.signedIn ? <button className="button button-outline" disabled={busy} onClick={() => { void (async () => { setBusy(true); try { await access.signOut(); close(); } catch { setMessage('Could not sign out. Try again.'); } finally { setBusy(false); } })(); }}>Sign out</button> :
+      <h2 ref={heading} id="cabin-account-heading" tabIndex={-1}>{text.heading}</h2>
+      <p>{access.locked ? access.guest === 'expired' ? access.sessionEnded ? text.again : text.expired : access.guest === 'unavailable' ? text.unavailable : text.checking : text.guide}</p>
+      {access.guest === 'unavailable' && <button className="button button-outline" onClick={access.retryGuest}>{text.retry}</button>}
+      {access.signedIn ? <button className="button button-outline" disabled={busy} onClick={() => { void (async () => { setBusy(true); try { await access.signOut(); close(); } catch { setMessage(text.signOutFailed); } finally { setBusy(false); } })(); }}>{text.signOut}</button> :
         <form onSubmit={(event) => void submit(event)}>
-          {waiting ? <label>Email code<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" maxLength={10} value={code} onChange={(event) => setCode(event.target.value)} /></label> : <>
-            <label>Email<input required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-            <label>{mode === 'reset-password' ? 'New password' : 'Password'}<input required type="password" minLength={12} maxLength={256} autoComplete={mode === 'reset-password' ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+          {waiting ? <label>{text.code}<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" maxLength={10} value={code} onChange={(event) => setCode(event.target.value)} /></label> : <>
+            <label>{text.email}<input required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+            <label>{mode === 'reset-password' ? text.newPassword : text.password}<input required type="password" minLength={12} maxLength={256} autoComplete={mode === 'reset-password' ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           </>}
           <div className="cabin-account-actions">
-            <button className="button button-primary" type="submit" disabled={busy}>{waiting ? 'Verify code' : mode === 'reset-password' ? 'Send reset code' : 'Sign in'}</button>
-            {!waiting && mode === 'sign-in' && <button className="button button-outline" type="submit" value="register" disabled={busy}>Create account</button>}
+            <button className="button button-primary" type="submit" disabled={busy}>{waiting ? text.verify : mode === 'reset-password' ? text.resetCode : text.signIn}</button>
+            {!waiting && mode === 'sign-in' && <button className="button button-outline" type="submit" value="register" disabled={busy}>{text.register}</button>}
             <button className="button button-outline" type="button" disabled={busy} onClick={() => {
               setMode(waiting || mode === 'reset-password' ? 'sign-in' : 'reset-password');
               setWaiting(false);
               setMessage('');
               setCode('');
               setPassword('');
-            }}>{waiting ? 'Start again' : mode === 'reset-password' ? 'Back to sign in' : 'Forgot password?'}</button>
+            }}>{waiting ? text.startAgain : mode === 'reset-password' ? text.backSignIn : text.forgot}</button>
           </div>
         </form>}
       {message && <p role="status">{message}</p>}
       <div className="cabin-account-actions">
-        {!access.locked && <button className="button button-quiet" onClick={close}>Close</button>}
-        <a className="button button-quiet" href="/">Back to product page</a>
+        {!access.locked && <button className="button button-quiet" onClick={close}>{text.close}</button>}
+        <a className="button button-quiet" href="/">{text.back}</a>
       </div>
     </section>
   </div>;
