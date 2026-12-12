@@ -1,8 +1,8 @@
 import { expect, test, useStandardRendering } from './account-fixture';
 
 test('landing page loads the cabin GLB and runs its color, transition, and sound controls', async ({ page }) => {
-  // Keep the native HQ preview assertions and capture on software-only CI.
-  test.setTimeout(180_000);
+  // Keep native HQ preview, play/pause, sound assertions and capture on software-only CI; the fixed viewport performs larger native shadow renders after pausing.
+  test.setTimeout(300_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto('/');
   const preview = page.getByTestId('landing-live-cabin');

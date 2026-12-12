@@ -1,3 +1,4 @@
+import { PREFERENCE_COPY, StudioTools, ThemeToggle, useAppearance, type StudioSearchResult } from './product-preferences';
 import { CabinAccount, useStudioAccess } from './studio-account';
 import './studio-account.css';
 import { LANDING_CHALLENGE_COPY } from './landing-challenge-copy';
@@ -568,6 +569,8 @@ function LandingCabinExperience({ locale }: { locale: AppLocale }) {
   </div>;
 }
 
+const referenceCloseLabel: Record<AppLocale, string> = { en: 'Close reference', de: 'Referenz schließen', yo: 'Pa àlàyé mọ́', pcm: 'Close dis reference' };
+
 const accountLabel: Record<AppLocale, string> = {
   en: 'CabinLighting account',
   de: 'CabinLighting-Konto',
@@ -576,12 +579,21 @@ const accountLabel: Record<AppLocale, string> = {
 };
 
 function Landing() {
+  const [reference, setReference] = useState(false);
+  const [contacts, setContacts] = useState(false);
+  useEffect(() => {
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") { setReference(false); setContacts(false); } };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, []);
   const [locale, setLocale] = useState<LandingLocale>(readAppLocale);
+  const [appearance, setAppearance] = useAppearance();
   const text = LANDING_COPY[locale];
-  return <main className="landing" lang={locale}>
+  return <main className="landing" lang={locale} data-reference={reference}>
     <header className="landing-nav"><div className="landing-identity"><Brand corporateLogo /><CompanyBrands label={text.companyLinks} /></div>
-      <nav aria-label={text.navLabel}><a href="#capabilities">{text.nav[0]}</a><a href="#engineering">{text.nav[1]}</a><a href="#safety">{text.nav[2]}</a></nav>
+      <nav className="landing-reference-nav" aria-label={text.navLabel}><button className="button button-quiet landing-reference-toggle" aria-label={text.nav[0]} aria-expanded={reference} onClick={() => setReference(!reference)}>{reference ? "×" : text.nav[0]}</button></nav>
       <label className="landing-language"><select className="landing-locale" aria-label={text.language} value={locale} onChange={(event) => { const next = event.target.value as LandingLocale; setLocale(next); saveAppLocale(next); }}><option value="en">English</option><option value="de">Deutsch</option><option value="yo">Yorùbá</option><option value="pcm">Nigerian Pidgin</option></select></label>
+      <ThemeToggle locale={locale} appearance={appearance} change={setAppearance} />
       <a className="icon-button landing-account" href="/studio/?account=1" aria-label={accountLabel[locale]} title={accountLabel[locale]}><UserRound size={18} aria-hidden="true" /></a>
       <a className="button button-primary nav-cta" href="/studio">{text.open} <ArrowRight size={16} /></a>
     </header>
@@ -597,6 +609,7 @@ function Landing() {
         <div className="hero-art-bottom"><span>{text.zoneMap}</span><span>{text.notConnected}</span></div>
       </div>
     </section>
+    <aside className="landing-reference" hidden={!reference}><button className="button button-outline" onClick={() => setReference(false)} aria-label={referenceCloseLabel[locale]}>×</button>
     <section className="landing-ribbon" aria-label={text.statusLabel}><span><span className="status-pulse" /> {text.ribbon[0]}</span><span>{text.ribbon[1]}</span><span>{text.ribbon[2]}</span><span>{text.ribbon[3]}</span></section>
     <section className="landing-section" id="capabilities"><div className="section-heading"><div><div className="eyebrow">{text.sectionEyebrow}</div><h2>{text.sectionTitle} <em>{text.atmosphere}</em></h2></div><p>{text.sectionBody}</p></div>
       <div className="capability-grid">
@@ -605,12 +618,14 @@ function Landing() {
     </section>
     <section className="engineering-band" id="engineering"><div className="engineering-mark"><Gauge size={24} /></div><div><div className="eyebrow">{text.engineeringEyebrow}</div><h2>{text.engineeringTitle}</h2><p>{text.engineeringBody}</p></div><a href="/studio" className="button button-quiet">{text.exploreStudio} <ArrowRight size={16} /></a></section>
     <section className="safety-section" id="safety"><ShieldCheck size={18} /><div><strong>{text.safetyTitle}</strong><p>{text.safetyBody}</p></div><a href="/studio">{text.review} <ArrowRight size={14} /></a></section>
+    </aside>
     <footer className="landing-footer" aria-label={text.companyLinks}>
       <div className="landing-footer-brand">
         <img src="/assets/corporate/hephzibah-behulah-official.jpg" alt="Hephzibah Behulah" width="1280" height="360" />
-        <span><strong>HEPHZIBAH BEHULAH</strong><small className="landing-brand-links">{[["⚡ Elektroniker", "Elektroniker"], ["📈 Trading", "Trading"], ["🤖 AI", "AI"], ["✝️ Evangelist", "Evangelist"], ["🏛️ Politics", "Politics"]].map(([label, brand]) => <a key={brand} href={`https://hephzibahbehulah.com/products?brand=${brand}`}>{label}</a>)}</small></span>
+        <span><strong>HEPHZIBAH BEHULAH · Elektroniker</strong><small className="landing-brand-links">{[["⚡ Elektroniker", "Elektroniker"], ["📈 Trading", "Trading"], ["🤖 AI", "AI"], ["✝️ Evangelist", "Evangelist"], ["🏛️ Politics", "Politics"]].map(([label, brand]) => <a key={brand} href={`https://hephzibahbehulah.com/products?brand=${brand}`}>{label}</a>)}</small></span>
       </div>
-      <CompanyLinks locale={locale} label={text.companyLinks} />
+      <button className="button button-quiet landing-contacts-toggle" aria-label={text.companyLinks} aria-expanded={contacts} onClick={() => setContacts(!contacts)}>{contacts ? "×" : text.companyLinks}</button>
+      {contacts && <CompanyLinks locale={locale} label={text.companyLinks} />}
       <span className="landing-footer-copyright">© 2026 HEPHZIBAH BEHULAH</span>
     </footer>
   </main>;
@@ -627,7 +642,11 @@ function Channel({ locale, name, value, color, onChange }: { locale: AppLocale; 
 }
 
 function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => void }) {
-  const [locale] = useState<AppLocale>(readAppLocale);
+  const [locale, setLocale] = useState<AppLocale>(readAppLocale);
+  const [appearance, setAppearance] = useAppearance();
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (blocked) setToolsOpen(false); }, [blocked]);
   const t = (key: StudioCopyKey) => studioText(locale, key);
   const [projectId, setProjectId] = useState(() => localStorage.getItem(ACTIVE_PROJECT_KEY) ?? 'default');
   const stored = useMemo(() => readSaved(projectId), [projectId]);
@@ -1219,15 +1238,28 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
     window.requestAnimationFrame(() => document.getElementById(section)?.focus({ preventScroll: true }));
   };
 
+  const closeTools = () => { setToolsOpen(false); requestAnimationFrame(() => moreButtonRef.current?.focus()); };
+  const toolsResults: StudioSearchResult[] = [
+    { id: 'tool:scene', title: t('cabinOverview'), detail: t('workspace'), keywords: 'scene overview cabin', run: () => chooseTab('scene', 'cabin-view') },
+    { id: 'tool:zones', title: t('zoneMapping'), detail: t('workspace'), keywords: 'zones inspector', run: () => chooseTab('zones', 'zone-inspector') },
+    { id: 'tool:timeline', title: t('choreography'), detail: t('workspace'), keywords: 'timeline choreography', run: () => chooseTab('timeline', 'timeline') },
+    { id: 'tool:library', title: t('sceneLibrary'), detail: t('workspace'), keywords: 'library scenes', run: () => chooseTab('library', 'scene-library') },
+    { id: 'tool:cabin', title: t('changeCabin'), detail: t('project'), keywords: 'profile aircraft cabin', run: changeCabin },
+    { id: 'project:current', title: projectName, detail: t('project'), keywords: 'current project', run: () => chooseTab('scene', 'cabin-view') },
+    { id: 'tool:account', title: accountLabel[locale], detail: '', keywords: 'account session', run: onAccount },
+    ...inspectorZones.map((zone) => ({ id: `zone:${zone.id}`, title: studioZoneName(locale, zone), detail: studioZoneDetail(locale, zone), keywords: zone.id, run: () => { setSelected(zone.id); chooseTab('zones', 'zone-inspector'); requestAnimationFrame(() => document.getElementById('zone-picker')?.focus()); } })),
+    ...scenes.map((item) => ({ id: `scene:${item.id}`, title: studioSceneName(locale, item), detail: t('sceneLibrary'), keywords: item.id, run: () => { chooseScene(item.id); chooseTab('scene', 'cabin-view'); } })),
+  ];
   return <main ref={(node) => { if (node) node.inert = blocked; }} className="studio-shell" data-active-tab={tab} lang={locale}>
     <header className="studio-topbar"><div className="product-company-identity"><Brand /><CompanyBrands label={LANDING_COPY[locale].companyLinks} /></div>
       <div className="top-spacer" />
       <div className="top-actions"><span className="mode-pill compact-mode" title={t('offlineStatus')}><i className="status-pulse" /> {t('offlineShort')}</span><button className="button button-quiet button-sm top-save" onClick={saveScene}><Save size={15} /> {t('saveScene')}</button><button className="button button-primary button-sm top-export" onClick={() => void exportCabin4K()}><Download size={15} /> {t('export')}</button><button className="icon-button" title={t('help')} aria-label={t('help')} onClick={() => setNotice(t('studioHelp'))}><CircleHelp size={18} /></button>
         <button type="button" className="icon-button" title={accountLabel[locale]} aria-label={accountLabel[locale]} aria-haspopup="dialog" onClick={onAccount}><UserRound size={18} aria-hidden="true" /></button>
-        <button className="icon-button" title={t('moreActions')} aria-label={t('moreActions')} aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><MoreHorizontal size={20} /></button>
+        <button ref={moreButtonRef} className="icon-button" title={t('moreActions')} aria-label={t('moreActions')} aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><MoreHorizontal size={20} /></button>
       </div>
-      {menuOpen && <><button className="dismiss-overlay" aria-label={t('closeMenu')} onClick={() => setMenuOpen(false)} /><div className="top-menu" role="menu"><button role="menuitem" onClick={() => { setMenuOpen(false); onAccount(); }}>CabinLighting account</button><button role="menuitem" disabled={!undo.length} onClick={() => { setMenuOpen(false); undoOnce(); }}><Undo2 size={15} /> {t('undo')}</button><button role="menuitem" disabled={!redo.length} onClick={() => { setMenuOpen(false); redoOnce(); }}><Redo2 size={15} /> {t('redo')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); saveScene(); }}><Save size={15} /> {t('saveSceneLocal')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); exportScene(); }}><Download size={15} /> {t('exportSceneJson')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); exportPreflight(); }}><ClipboardCheck size={15} /> {t('exportPreflight')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); void exportCabin4K(); }}><Download size={15} /> {t('exportCabin')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); importRef.current?.click(); }}><Upload size={15} /> {t('importScene')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); scenarioImportRef.current?.click(); }}><Upload size={15} /> {t('importScenario')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); resetScene(); }}><RotateCcw size={15} /> {t('resetStudio')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); setNotice(t('simulationOnly')); }}><ShieldCheck size={15} /> {t('modeSafety')}</button></div></>}
+      {menuOpen && <><button className="dismiss-overlay" aria-label={t('closeMenu')} onClick={() => setMenuOpen(false)} /><div className="top-menu" role="menu"><button role="menuitem" onClick={() => { setMenuOpen(false); setToolsOpen(true); }}>{PREFERENCE_COPY[locale].tools}</button><button role="menuitem" onClick={() => { setMenuOpen(false); onAccount(); }}>{accountLabel[locale]}</button><button role="menuitem" disabled={!undo.length} onClick={() => { setMenuOpen(false); undoOnce(); }}><Undo2 size={15} /> {t('undo')}</button><button role="menuitem" disabled={!redo.length} onClick={() => { setMenuOpen(false); redoOnce(); }}><Redo2 size={15} /> {t('redo')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); saveScene(); }}><Save size={15} /> {t('saveSceneLocal')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); exportScene(); }}><Download size={15} /> {t('exportSceneJson')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); exportPreflight(); }}><ClipboardCheck size={15} /> {t('exportPreflight')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); void exportCabin4K(); }}><Download size={15} /> {t('exportCabin')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); importRef.current?.click(); }}><Upload size={15} /> {t('importScene')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); scenarioImportRef.current?.click(); }}><Upload size={15} /> {t('importScenario')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); resetScene(); }}><RotateCcw size={15} /> {t('resetStudio')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); setNotice(t('simulationOnly')); }}><ShieldCheck size={15} /> {t('modeSafety')}</button></div></>}
     </header>
+    {toolsOpen && !blocked && <StudioTools locale={locale} changeLocale={(next) => { setLocale(next); saveAppLocale(next); }} appearance={appearance} changeAppearance={setAppearance} results={toolsResults} close={closeTools} account={onAccount} accountLabel={accountLabel[locale]} />}
     <div className="studio-layout">
       <aside className="studio-rail" aria-label={t('studioSections')}>
         <span className="rail-label">{t('workspace')}</span>

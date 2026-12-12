@@ -1,0 +1,54 @@
+.product-theme-toggle{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;padding:0;border:1px solid #50718b;border-radius:5px;background:#102234;color:#f8fafc;cursor:pointer;font-size:18px}
+.studio-tools-dialog{width:min(440px,calc(100vw - 20px));max-height:calc(100svh - 72px);overflow:auto;padding:16px;border:1px solid #50718b;border-radius:10px;background:#101b28;color:#e9f0f8;box-shadow:0 12px 60px #0008}
+.studio-tools-dialog::backdrop{background:#020a15b8}
+.studio-tools-dialog>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.studio-tools-dialog h2{font-size:17px;line-height:1.3;margin:0}
+.studio-preferences-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.studio-tools-dialog label{display:grid;gap:6px;min-width:0;font-size:12px}
+.studio-tools-dialog :is(input,select){min-width:0;width:100%;min-height:36px;border:1px solid #50718b;border-radius:4px;padding:6px;background:#0b1521;color:inherit}
+.studio-search-label{margin-top:16px}
+.studio-tools-dialog p{font-size:12px;line-height:1.5;margin:8px 0}
+.studio-tools-dialog>small{font-size:11px}
+.studio-search-results{display:grid;gap:5px;max-height:35svh;overflow:auto;margin-top:8px}
+.studio-search-results>button{display:grid;gap:3px;text-align:left;min-height:42px;border:1px solid #35516b;background:#142b3c;color:inherit;border-radius:5px;padding:8px;cursor:pointer}
+.studio-search-results strong{font-size:12px}.studio-search-results small{font-size:10px;color:#b5c9d9}
+.studio-topbar .top-menu{max-height:calc(100svh - 82px);overflow:auto}
+/* Appearance changes HTML chrome; the native renderer and its RGBW scene are never filtered. */
+html[data-hb-theme="light"]{background:#eef3f8;color:#14263c;--muted:#41556b;--cyan:#00667a;--gold:#805f0d;--panel:#f8fafc;--border:#94a3b8}
+html[data-hb-theme="light"] body{background:#eef3f8;color:#14263c}
+[data-hb-theme="light"] :is(.landing,.studio-shell,.studio-main,.studio-layout){background:#eef3f8;color:#14263c}
+[data-hb-theme="light"] :is(.landing-nav,.studio-topbar,.studio-rail,.panel,.landing-lighting-lab,.landing-reference,.landing-footer,.product-studio-footer,.top-menu,.studio-tools-dialog,.cabin-account){background:#f8fafc;color:#14263c;border-color:#94a3b8}
+[data-hb-theme="light"] :is(.landing-nav,.studio-topbar,.studio-rail,.panel,.landing-lighting-lab,.landing-reference,.landing-footer,.product-studio-footer,.top-menu,.studio-tools-dialog,.cabin-account) :is(h1,h2,h3,p,strong,small,label,output,code,a,.panel-overline,.breadcrumbs,.rail-label){color:#17334e}
+[data-hb-theme="light"] :is(.landing-nav,.studio-topbar,.studio-rail,.panel,.landing-lighting-lab,.landing-reference,.landing-footer,.product-studio-footer,.top-menu,.studio-tools-dialog,.cabin-account) :is(input,select,.button-quiet,.button-outline,.icon-button,.scene-card,.view-switch button){background:#e8eff6;color:#17334e;border-color:#7c94aa}
+[data-hb-theme="light"] :is(.landing-nav,.studio-topbar,.studio-rail,.panel,.landing-lighting-lab,.landing-reference,.landing-footer,.product-studio-footer,.top-menu,.studio-tools-dialog,.cabin-account) button{color:#17334e}
+[data-hb-theme="light"] :is(.landing-nav,.studio-topbar,.studio-rail,.panel,.landing-lighting-lab,.landing-reference,.landing-footer,.product-studio-footer,.top-menu,.studio-tools-dialog,.cabin-account) :is(.button-primary,.apply-button){background:#d4af37;color:#14263c;border-color:#8c6b15}
+[data-hb-theme="light"] :is(.studio-search-results>button,.capability-grid article,.engineering-band,.landing-ribbon,.safety-section,.inspector-summary){background:#e8eff6;color:#17334e;border-color:#94a3b8}
+[data-hb-theme="light"] .product-theme-toggle{background:#e8eff6;color:#14263c;border-color:#7c94aa}
+[data-hb-theme="light"] .hero-copy h1{color:#17334e}
+[data-hb-theme="light"] .hero-proof{color:#344e67}
+[data-hb-theme="light"] .landing-live-lab{border-color:#6a8299}
+@media(max-width:680px) and (min-height:451px){
+ .landing .landing-nav{grid-template-columns:minmax(0,1fr) auto auto auto auto;gap:4px}
+ .landing .landing-nav>.product-theme-toggle{grid-column:3;grid-row:2;width:26px;height:28px}
+ .landing .landing-nav .landing-account{grid-column:4;grid-row:2}
+ .landing .landing-nav .nav-cta{grid-column:5;grid-row:2;font-size:9px;gap:4px}
+ .landing .landing-nav .landing-locale{width:100%;min-width:0;padding-left:4px;padding-right:15px;font-size:9px}
+}
+@media(max-width:360px){.landing .landing-nav .landing-reference-toggle{font-size:8px;padding:4px}.landing .landing-nav .nav-cta{font-size:9px;padding:4px;gap:3px}.landing .landing-nav .nav-cta svg{width:12px}}
+
+.studio-tools-dialog{position:fixed;top:50%;left:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);margin:0}
+[data-hb-theme="light"] :is(.cabin-legend,.cabin-legend span,.inspector-note,.channel-model,.range-ends,.transport-duration,.transport-time,.rail-disabled){color:#344e67}
+[data-hb-theme="light"] .hero-copy h1 span{color:#00667a}
+[data-hb-theme="light"] .scene-card.active{border-color:#805f0d;box-shadow:0 0 0 1px #805f0d}
+
+.studio-tools-dialog{scroll-padding-top:64px}.studio-tools-dialog>header{position:sticky;top:0;z-index:2;background:inherit;padding:4px 0}
+[data-hb-theme="light"] :is(.studio-rail,.panel,.top-menu,.studio-tools-dialog,.cabin-account) button:not(:where(.button-primary,.apply-button)){background:#e8eff6;color:#17334e;border-color:#7c94aa}
+[data-hb-theme="light"] :is(.studio-rail,.panel,.top-menu,.studio-tools-dialog,.cabin-account) button:not(:where(.button-primary,.apply-button)):hover{background:#d0e3ef;color:#102a43}
+[data-hb-theme="light"] :is(.studio-rail>button.active,.view-switch button.active,.quality-toggle[aria-pressed="true"]){background:#c9e8ed;color:#123442;border-color:#00667a}
+[data-hb-theme="light"] .cabin-asset-error{background:#fff1f2;color:#991b1b;border-color:#be123c}
+
+[data-hb-theme="light"] .landing-lab-controls input[type="range"]{accent-color:#00667a}
+[data-hb-theme="light"] .panel input[type="range"]{background:linear-gradient(to right,var(--range-color,#805f0d) 0,var(--range-color,#805f0d) var(--range-fill,0%),#b8c8d6 var(--range-fill,0%),#b8c8d6 100%)}
+
+[data-hb-theme="light"] .landing-fixture-study summary{color:#17334e}
+[data-hb-theme="light"] .landing .art-caption{color:#d2edf5}
