@@ -44,6 +44,12 @@ for (const [width, height] of [[1440,900],[390,844],[320,568],[568,320],[844,390
     await expect(page.getByTestId('landing-live-cabin').locator('canvas')).toBeVisible({timeout:30000});
     const header = (await page.locator('.landing-nav').boundingBox())!;
     const footer = (await page.locator('.landing-footer').boundingBox())!;
+    const entry = page.locator('.landing-nav .nav-cta');
+    await expect(entry).toBeVisible();
+    const entryBox = (await entry.boundingBox())!;
+    expect(entryBox.x).toBeGreaterThanOrEqual(0);
+    expect(entryBox.x + entryBox.width).toBeLessThanOrEqual(width);
+    expect(entryBox.y + entryBox.height).toBeLessThanOrEqual(header.y + header.height);
     for (const selector of ['.landing-live-lab','.landing-lighting-lab','#landing-daylight','#landing-warmth','.landing-lab-actions','.landing-timeline','.landing-reset-view']) {
       const box = (await page.locator(selector).boundingBox())!;
       expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
