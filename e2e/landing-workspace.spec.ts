@@ -50,7 +50,9 @@ for (const [width, height] of [[1440,900],[390,844],[320,568],[568,320],[844,390
       expect(box.y + box.height).toBeLessThanOrEqual(footer.y + 1);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.getByLabel('Sidewall warmth').fill('83');
+    await page.getByLabel('Sidewall warmth').focus();
+    await page.keyboard.press('End');
+    for (let step=0; step<17; step++) await page.keyboard.press('ArrowLeft');
     await expect(page.getByLabel('Sidewall warmth')).toHaveValue('83');
     const downloadReady = page.waitForEvent('download');
     await page.getByRole('button',{name:'Download scenario',exact:true}).click();
