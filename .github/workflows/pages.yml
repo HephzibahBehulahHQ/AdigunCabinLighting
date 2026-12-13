@@ -1,8 +1,7 @@
 name: Deploy static site to GitHub Pages
 
 on:
-  push:
-    branches: [main]
+  # Cloudflare is the sole automatic production publisher; Pages remains a manual fallback.
   workflow_dispatch:
 
 permissions:
