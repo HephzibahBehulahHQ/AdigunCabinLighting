@@ -44,7 +44,7 @@ test('landing page locale selector switches every public landing section', async
 
   await locale.selectOption('pcm');
   await expect(landing).toHaveAttribute('lang', 'pcm');
-  await expect(page.getByRole('heading', { name: 'Design your first cabin scene', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Design di cabin scene wey you want', exact: true })).toBeVisible();
   await page.locator('.landing-reference-toggle').click();
   await expect(page.locator('.landing-reference')).toBeVisible();
   await expect(landing).toContainText('E no connect to aircraft');

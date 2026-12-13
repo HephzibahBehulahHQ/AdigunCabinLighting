@@ -82,7 +82,7 @@ test('the challenge and fixture inspection follow all four landing languages', a
     ['en', 'Design your first cabin scene', 'Start the lighting challenge', 'Inspect a light source', 'Fixture group', 'Download scenario'],
     ['de', 'Gestalte deine erste Kabinenszene', 'Lichtaufgabe starten', 'Eine Lichtquelle untersuchen', 'Leuchtengruppe', 'Szenario herunterladen'],
     ['yo', 'Ṣe scene àgọ́ àkọ́kọ́ rẹ', 'Bẹ̀rẹ̀ ìdánwò ìmọ́lẹ̀', 'Ṣàyẹ̀wò orísun ìmọ́lẹ̀', 'Ẹgbẹ́ fìtílà', 'Ṣe ìgbàsílẹ̀ scenario'],
-    ['pcm', 'Design your first cabin scene', 'Start the lighting challenge', 'Check one light source', 'Fixture group', 'Download scenario'],
+    ['pcm', 'Design di cabin scene wey you want', 'Start di lighting challenge', 'Check one source for light', 'Group for light source', 'Download di scenario'],
   ]) {
     await page.locator('.landing-locale').selectOption(locale);
     await page.reload();
