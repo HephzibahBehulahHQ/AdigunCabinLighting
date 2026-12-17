@@ -1,3 +1,4 @@
+import { CinematicEntrance } from './CinematicEntrance';
 import { PREFERENCE_COPY, StudioTools, ThemeToggle, useAppearance, type StudioSearchResult } from './product-preferences';
 import { CabinAccount, useStudioAccess } from './studio-account';
 import './studio-account.css';
@@ -589,6 +590,7 @@ function Landing() {
   const [locale, setLocale] = useState<LandingLocale>(readAppLocale);
   const [appearance, setAppearance] = useAppearance();
   const text = LANDING_COPY[locale];
+  if(new URLSearchParams(location.search).get('cinema')!=='0') return <CinematicEntrance locale={locale} onLocale={next=>{setLocale(next);saveAppLocale(next);}} appearance={appearance} onAppearance={()=>setAppearance(appearance==='dark'?'light':'dark')} nativeStudy={<LandingCabinExperience locale={locale}/>} tasks={[LANDING_CHALLENGE_COPY[locale].daylight,LANDING_CHALLENGE_COPY[locale].warmth,LANDING_CHALLENGE_COPY[locale].inspect]} guide={<><p>{text.intro}</p><p>{text.offline} · {text.noOutput}</p><h3>{text.sectionTitle} {text.atmosphere}</h3><p>{text.sectionBody}</p>{text.cards.map(([meta,title,body])=><article key={meta}><h3>{title}</h3><p>{body}</p></article>)}<h3>{text.engineeringTitle}</h3><p>{text.engineeringBody}</p><h3>{text.safetyTitle}</h3><p>{text.safetyBody}</p><a href="/studio/">{text.open}</a></>}/>;
   return <main className="landing" lang={locale} data-reference={reference}>
     <header className="landing-nav"><div className="landing-identity"><Brand corporateLogo /><CompanyBrands label={text.companyLinks} /></div>
       <nav className="landing-reference-nav" aria-label={text.navLabel}><button className="button button-quiet landing-reference-toggle" aria-label={text.nav[0]} aria-expanded={reference} onClick={() => setReference(!reference)}>{reference ? "×" : text.nav[0]}</button></nav>

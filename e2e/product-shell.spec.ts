@@ -36,7 +36,7 @@ for (const width of [320, 390, 768, 1440]) {
   });
 }
 test('landing exposes the real preview and a rightmost studio entry with complete official links', async ({page}) => {
-  await page.goto('/');
+  await page.goto('/?cinema=0');
   const header = page.locator('.landing-nav');
   for(const name of brands) await expect(header.getByRole('link',{name,exact:true})).toBeVisible();
   const studio=header.getByRole('link',{name:'Open Studio',exact:true});

@@ -5,7 +5,7 @@ for (const [width, height] of [[1440, 900], [320, 568], [568, 320]]) {
   test(`persistent language/theme and real Studio search/account controls at ${width}x${height}`, async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width, height });
-    await page.goto('/');
+    await page.goto('/?cinema=0');
     const darkHeader = await page.locator('.landing-nav').evaluate((node) => getComputedStyle(node).backgroundColor);
     const theme = page.getByRole('button', { name: 'Theme', exact: true });
     await expect(theme).toBeInViewport({ ratio: 1 });

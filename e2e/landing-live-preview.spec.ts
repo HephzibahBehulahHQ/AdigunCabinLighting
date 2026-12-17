@@ -4,7 +4,7 @@ test('landing page loads the cabin GLB and runs its color, transition, and sound
   // Keep native HQ preview, play/pause, sound assertions and capture on software-only CI; the fixed viewport performs larger native shadow renders after pausing.
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await page.goto('/');
+  await page.goto('/?cinema=0');
   const preview = page.getByTestId('landing-live-cabin');
   await expect(preview).toBeVisible();
   const canvas = preview.locator('canvas.cabin-webgl-canvas');
@@ -28,7 +28,7 @@ test('landing page loads the cabin GLB and runs its color, transition, and sound
 
 test('guided landing study downloads a working scenario and opens the same edits in Studio', async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto('/');
+  await page.goto('/?cinema=0');
   await page.getByRole('button', { name: 'Start the lighting challenge' }).click();
   await page.locator('#lighting-challenge input[type="range"]').nth(1).focus();
   await page.keyboard.press('End');
@@ -77,7 +77,7 @@ test('guided landing study downloads a working scenario and opens the same edits
 
 test('the challenge and fixture inspection follow all four landing languages', async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto('/');
+  await page.goto('/?cinema=0');
   for (const [locale, title, start, inspect, group, download] of [
     ['en', 'Design your first cabin scene', 'Start the lighting challenge', 'Inspect a light source', 'Fixture group', 'Download scenario'],
     ['de', 'Gestalte deine erste Kabinenszene', 'Lichtaufgabe starten', 'Eine Lichtquelle untersuchen', 'Leuchtengruppe', 'Szenario herunterladen'],

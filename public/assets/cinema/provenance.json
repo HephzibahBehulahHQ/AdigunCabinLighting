@@ -1,0 +1,111 @@
+{
+  "product": "AdigunCabinLighting",
+  "bundledLocally": true,
+  "city": {
+    "files": [
+      "chicago-aerial.mp4",
+      "chicago-aerial.webm",
+      "chicago-aerial.jpg"
+    ],
+    "creator": "Life with Neil",
+    "source": "https://commons.wikimedia.org/wiki/File:EVERY_ANGLE_OF_DOWNTOWN_CHICAGO_CAPTURED_BY_DRONE!.webm",
+    "license": "CC BY3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+    "changes": "11.98-second excerpt at1920x1080 without audio; extracted poster and VP9/WebM transcode. Cinematic scenery, not a cabin model."
+  },
+  "font": {
+    "file": "../fonts/Rajdhani-SemiBold.ttf",
+    "license": "SIL OFL1.1",
+    "licenseFile": "../fonts/Rajdhani-OFL.txt"
+  },
+  "nativeFilm": {
+    "id": "product-adiguncabinlighting",
+    "title": "AdigunCabinLighting",
+    "brand": "Elektroniker",
+    "kind": "product",
+    "status": "available",
+    "src": "/assets/media/cabin-native-studio.mp4",
+    "poster": "/assets/media/cabin-native-studio.jpg",
+    "captions": "/assets/media/cabin-native-studio.en.vtt",
+    "duration": 47.57632229,
+    "story": [
+      "Create a cabin lighting project.",
+      "Start with the Sunrise lighting scene.",
+      "Select the central ceiling lighting zone.",
+      "Set the red channel to 65 percent.",
+      "Apply the change to the simulated cabin.",
+      "Save your scene for the next design session."
+    ],
+    "description": "Shape the cabin around the moment. Design considered RGBW lighting scenes for cabin environments.",
+    "destination": "https://adiguncabinlighting.hephzibahbehulah.com/studio",
+    "source": "https://adiguncabinlighting.hephzibahbehulah.com/studio",
+    "sourceKind": "verified-recording",
+    "sha256": "6b30c858b36c6832189e0b02ee88a677c01529eaaec17c986f71a3f637ac26ec",
+    "relatedBrands": [],
+    "demonstration": {
+      "completed": true,
+      "visibleCursor": true,
+      "viewport": {
+        "width": 1440,
+        "height": 810
+      },
+      "steps": [
+        {
+          "start": 0.0002623040000000465,
+          "end": 12.297498727,
+          "text": "Create a cabin lighting project."
+        },
+        {
+          "start": 12.297498727,
+          "end": 16.974777285,
+          "text": "Start with the Sunrise lighting scene."
+        },
+        {
+          "start": 16.974777285,
+          "end": 21.709150701,
+          "text": "Select the central ceiling lighting zone."
+        },
+        {
+          "start": 21.709150701,
+          "end": 36.27779627900001,
+          "text": "Set the red channel to 65 percent."
+        },
+        {
+          "start": 36.27779627900001,
+          "end": 40.37221007,
+          "text": "Apply the change to the simulated cabin."
+        },
+        {
+          "start": 40.37221007,
+          "end": 47.57632229,
+          "text": "Save your scene for the next design session."
+        }
+      ],
+      "recordedAt": "2026-12-05T16:44:17.246Z"
+    },
+    "files": [
+      "../media/cabin-native-studio.mp4",
+      "../media/cabin-native-studio.webm",
+      "../media/cabin-native-studio.jpg",
+      "../media/cabin-native-studio.en.vtt"
+    ],
+    "note": "Existing verified public product recording, independently bundled here. VP9/WebM transcode retains original timeline. Artistic simulation, no aircraft/hardware connection. No account data or owner recording used."
+  },
+  "integrity": [
+    {
+      "file": "cinema/chicago-aerial.mp4",
+      "bytes": 5083318,
+      "sha256": "c3a20e4d212650a80eb6d07a8c740cd037aaf5fe9f14d5aaa6063af7e785aeef"
+    },
+    {
+      "file": "cinema/chicago-aerial.webm",
+      "bytes": 7262407,
+      "sha256": "6879d17b4c9fabfe4449eee8135c4e9ee0a826dec5d426222eaa9fd08ccb0f72"
+    },
+    {
+      "file": "media/cabin-native-studio.mp4",
+      "bytes": 1762659,
+      "sha256": "6b30c858b36c6832189e0b02ee88a677c01529eaaec17c986f71a3f637ac26ec"
+    }
+  ]
+}

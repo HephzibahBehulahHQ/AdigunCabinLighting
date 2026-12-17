@@ -5,7 +5,7 @@ for (const width of [320, 390, 768, 1440]) {
     // Native HQ rendering on shared software-WebGL runners can exceed the default thirty-second test budget.
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/');
+    await page.goto('/?cinema=0');
     for (const brand of await page.locator('.landing-identity-brands a').all()) {
       expect((await brand.boundingBox())!.height).toBeGreaterThanOrEqual(24);
     }
@@ -44,7 +44,7 @@ for (const [width, height] of [[1440,900],[390,844],[320,568],[568,320],[844,390
     // Keep every real rendering/export/disclosure assertion with a bounded native-render budget.
     test.setTimeout(90_000);
     await page.setViewportSize({width,height});
-    await page.goto('/');
+    await page.goto('/?cinema=0');
     await expect(page.getByTestId('landing-live-cabin').locator('canvas')).toBeVisible({timeout:30000});
     const header = (await page.locator('.landing-nav').boundingBox())!;
     const footer = (await page.locator('.landing-footer').boundingBox())!;
