@@ -14,4 +14,8 @@ export default tseslint.config(
     files: ['gateway/**/*.{ts,mjs}', 'cloudflare/**/*.mjs'],
     languageOptions: { globals: { ...globals.node, ...globals.es2022 } },
   },
+  {
+    files: ['scripts/product-release-gate.mjs', 'scripts/owner-reviewed-frontend-release.mjs', 'scripts/owner-reviewed-frontend-release.test.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.es2022 } },
+  },
 );

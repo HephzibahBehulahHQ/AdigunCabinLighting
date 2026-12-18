@@ -1,0 +1,117 @@
+{
+  "product": "AdigunCabinLighting",
+  "sourceCommit": "752f4a63a8e9afc1e73a81cbbeb33ce9895ea0d3",
+  "purpose": "Actual aircraft-interior RGBW design simulation: existing G650ER authored native GLB, oval windows, seat rows, aisle, sidewall and ceiling-cove lighting.",
+  "capture": "Canvas captureStream records actual existing native rendered pixels only; no editor chrome, pointer, overlays, artificial geometry or generated results. Capture-only CSS expands the existing free-study canvas to1280x720 without changing its renderer/model/engine. No Studio guard or native account is bypassed.",
+  "boundary": "Authored dimension-based simulation, not OEM CAD/photography, photometric verification or connected aircraft/hardware.",
+  "creator": "Hephzibah Behulah",
+  "actions": [
+    {
+      "seconds": 9.405,
+      "name": "Actual native pointer orbit across cabin ceiling and seats"
+    },
+    {
+      "seconds": 19.921,
+      "name": "Actual Sunset RGBW palette button"
+    },
+    {
+      "seconds": 32.29,
+      "name": "Native wheel camera dolly along aisle"
+    },
+    {
+      "seconds": 46.701,
+      "name": "Actual Sunrise RGBW palette button"
+    },
+    {
+      "seconds": 48.43,
+      "name": "Native sidewall warmth slider100; existing scene-engine targets update"
+    },
+    {
+      "seconds": 62.843,
+      "name": "Actual Aurora RGBW palette button"
+    },
+    {
+      "seconds": 87.594,
+      "name": "Actual native reverse orbit toward aisle"
+    }
+  ],
+  "errors": [],
+  "nativeCanvas": {
+    "width": 1280,
+    "height": 720,
+    "profile": "gulfstream-g650er",
+    "visibleWindows": 16,
+    "supportedZones": [
+      "windows",
+      "handrail",
+      "ceiling_cove",
+      "left_sidewall",
+      "right_sidewall",
+      "footwell",
+      "monuments",
+      "fixture:gulfstream-g650er:left_sidewall:sidewall-light-1:node-57",
+      "fixture:gulfstream-g650er:ceiling_cove:ceiling-cove-1:node-58",
+      "fixture:gulfstream-g650er:right_sidewall:sidewall-light-1:node-116",
+      "fixture:gulfstream-g650er:ceiling_cove:ceiling-cove-1:node-117",
+      "fixture:gulfstream-g650er:left_sidewall:left-sidewall-fixture-0:node-367",
+      "fixture:gulfstream-g650er:right_sidewall:right-sidewall-fixture-0:node-368",
+      "fixture:gulfstream-g650er:left_sidewall:left-sidewall-fixture-1:node-369",
+      "fixture:gulfstream-g650er:right_sidewall:right-sidewall-fixture-1:node-370",
+      "fixture:gulfstream-g650er:left_sidewall:left-sidewall-fixture-2:node-371",
+      "fixture:gulfstream-g650er:right_sidewall:right-sidewall-fixture-2:node-372",
+      "fixture:gulfstream-g650er:left_sidewall:left-sidewall-fixture-3:node-373",
+      "fixture:gulfstream-g650er:right_sidewall:right-sidewall-fixture-3:node-374",
+      "fixture:gulfstream-g650er:left_sidewall:left-sidewall-fixture-4:node-375",
+      "fixture:gulfstream-g650er:right_sidewall:right-sidewall-fixture-4:node-376",
+      "fixture:gulfstream-g650er:left_sidewall:left-sidewall-fixture-5:node-377",
+      "fixture:gulfstream-g650er:right_sidewall:right-sidewall-fixture-5:node-378",
+      "fixture:gulfstream-g650er:left_sidewall:left-sidewall-fixture-6:node-379",
+      "fixture:gulfstream-g650er:right_sidewall:right-sidewall-fixture-6:node-380",
+      "fixture:gulfstream-g650er:left_sidewall:left-sidewall-fixture-7:node-381",
+      "fixture:gulfstream-g650er:right_sidewall:right-sidewall-fixture-7:node-382"
+    ],
+    "componentCounts": {
+      "window_panes": 36,
+      "ceiling_panels": 0,
+      "ceiling_coves": 2,
+      "left_sidewall_lights": 1,
+      "right_sidewall_lights": 1,
+      "left_sidewall_fixture_meshes": 0,
+      "right_sidewall_fixture_meshes": 0,
+      "left_sidewall_fixture_anchors": 8,
+      "right_sidewall_fixture_anchors": 8,
+      "footwells": 2,
+      "seat_headrests": 10,
+      "reading_fixtures": 0,
+      "call_button_fixtures": 0,
+      "spotlight_fixtures": 0,
+      "overhead_bins": 0,
+      "bin_handles": 0,
+      "galley_modules": 2,
+      "vip_side_consoles": 2,
+      "entry_doors": 0,
+      "lavatories": 0,
+      "trolleys": 0,
+      "emergency_fixtures": 0,
+      "exit_signs": 0
+    }
+  },
+  "captureWallSeconds": 88.992,
+  "video": {
+    "file": "development/native-capture/source.webm",
+    "bytes": 65071,
+    "sha256": "ba7ab73a3124ebb6892e39543ef6bf3b9525458211547294da822d0c58695775"
+  },
+  "model": {
+    "file": "assets/aircraft-data/meshes/gulfstream-g650er.glb",
+    "sha256": "1d435589f3fd07655f684833d7cf8be20a53f80f874970a6b6191074edde54c9",
+    "rights": "Repository-authored dimension-based simulation geometry; source references provide dimensions, not redistributed manufacturer CAD or photographs."
+  },
+  "qualityReview": {
+    "approvedForBackground": false,
+    "decodedFrames": 8,
+    "lastDecodedFrameTimestampSeconds": 62.705,
+    "captureWallSeconds": 88.992,
+    "reason": "Canvas captureStream in the software-WebGL QA environment emitted eight discrete native draw frames, not a smooth cinematic tour. This diagnostic is not shipped or selectable. Original native interactive GLB and native Studio film remain available. No rendering FPS, photorealism or aircraft certification claim."
+  }
+}

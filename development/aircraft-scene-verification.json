@@ -1,0 +1,46 @@
+{
+  "checkedAt": "2026-12-18T00:11:44.731Z",
+  "scope": "Approved real-aircraft interior films as new candidate first scene and selectable extra; original city/native films, icon frame, native GLB/lighting and Studio/account guard retained. No real aircraft control, account injection or OEM endorsement.",
+  "checks": [
+    "Fresh candidate first scene is real empty aircraft interior; top/center/dock/footer geometry and sharp real-aircraft poster fit desktop/phone/landscape; reduced-motion paused",
+    {
+      "scene": "aircraft",
+      "actualMovie": {
+        "width": 1920,
+        "height": 1080,
+        "currentTime": 0.2014,
+        "src": "http://127.0.0.1:37463/assets/cinema/aircraft-empty-cabin-9512140.webm"
+      }
+    },
+    {
+      "scene": "aircraft-warm",
+      "actualMovie": {
+        "width": 1920,
+        "height": 1080,
+        "currentTime": 0.8495,
+        "src": "http://127.0.0.1:37463/assets/cinema/aircraft-empty-cabin-12156395.webm"
+      }
+    },
+    {
+      "scene": "city",
+      "actualMovie": {
+        "width": 1920,
+        "height": 1080,
+        "currentTime": 0.3871,
+        "src": "http://127.0.0.1:37463/assets/cinema/chicago-aerial.webm"
+      }
+    },
+    {
+      "scene": "native",
+      "actualMovie": {
+        "width": 1920,
+        "height": 1080,
+        "currentTime": 0.3154,
+        "src": "http://127.0.0.1:37463/assets/media/cabin-native-studio.webm"
+      }
+    },
+    "All4languages/search/credits; original G650ERGLB, native warmth100/scenarioexport physicalOutputEnabled false, unchanged saved projects and original Studio inert guard; all original city/native media bytes unchanged; no outside runtime dependency"
+  ],
+  "errors": [],
+  "status": "passed"
+}

@@ -32,3 +32,9 @@ STATUS
 - ESTIMATED FINISH TIME: hours/minutes if supportable, else unknown
 - ETA: dated Europe/Berlin if supportable, else pending
 - Next: one bounded action
+
+## Root-delegated cinematic frontend review
+
+The owner now delegates product review approval to ROOT and authorizes normal merge/deploy after the product rules, actual quality/native checks and exact-head CI pass. CabinLighting's purpose is AIRCRAFT INTERIOR RGBW LIGHTING DESIGN/SIMULATION. The reviewed new first scene uses licensed real empty-aircraft interior film; preserve both original city/native films, all native GLB/lighting tools and the approved clean SPs top/center/icon-dock/footer layout. Never infer AI branding from another product's name or substitute robots/buildings/cars/airport exteriors for aircraft-interior purpose. All runtime code/media/fonts/licences stay in this repository.
+
+The thirteen canonical gates in development/release-gate.json remain pending until genuinely certified. The separate product-local owner-reviewed-frontend-release record authorizes only this exact source-fingerprinted, ROOT-reviewed frontend/movie increment, with honest unchanged account/backend/privacy/hardware limits; another product's release exception never applies. CI/publisher must enforce the record and normal trusted-source workflow. Do not ship the rejected eight-frame native capture as a cinematic movie; preserve the real native interactive renderer and original Studio film.
