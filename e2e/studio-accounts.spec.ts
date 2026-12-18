@@ -3,7 +3,7 @@ import { expect, test } from './account-fixture';
 
 test('visible account icons open the sign-in form on mobile and in Studio', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
-  await page.goto('/');
+  await page.goto('/?cinema=0');
   const link = page.getByRole('link', { name: 'CabinLighting account' });
   await expect(link).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 430, height: 844 });

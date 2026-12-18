@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "product": "AdigunCabinLighting",
+  "instruction": "Canonical13gate record remains strict and pending. Only the separately fingerprinted, owner-delegated ROOT-reviewed aircraft-film/frontend increment may release. No other product exception is copied. Live account/backend/privacy/hardware outcomes remain unverified.",
+  "gates": [
+    {
+      "id": "cinematic-clean",
+      "status": "pending",
+      "verification": "mixed",
+      "note": "Full gate certification pending. Scoped real-aircraft cinematography/native-control checks and delegated ROOT quality review are documented separately; this does not certify real accounts, cross-user privacy, hardware or aircraft integration.",
+      "evidence": [
+        "development/cinematic-checkpoint.md",
+        "development/aircraft-scene-verification.json"
+      ]
+    },
+    {
+      "id": "educational-product-truth",
+      "status": "pending",
+      "verification": "mixed",
+      "note": "Full gate certification pending. Scoped real-aircraft cinematography/native-control checks and delegated ROOT quality review are documented separately; this does not certify real accounts, cross-user privacy, hardware or aircraft integration.",
+      "evidence": [
+        "development/cinematic-checkpoint.md",
+        "development/aircraft-scene-verification.json"
+      ]
+    },
+    {
+      "id": "native-learning",
+      "status": "pending",
+      "verification": "mixed",
+      "note": "Full gate certification pending. Scoped real-aircraft cinematography/native-control checks and delegated ROOT quality review are documented separately; this does not certify real accounts, cross-user privacy, hardware or aircraft integration.",
+      "evidence": [
+        "development/cinematic-checkpoint.md",
+        "development/aircraft-scene-verification.json"
+      ]
+    },
+    {
+      "id": "functional-controls",
+      "status": "pending",
+      "verification": "mixed",
+      "note": "Full gate certification pending. Scoped real-aircraft cinematography/native-control checks and delegated ROOT quality review are documented separately; this does not certify real accounts, cross-user privacy, hardware or aircraft integration.",
+      "evidence": [
+        "development/cinematic-checkpoint.md",
+        "development/aircraft-scene-verification.json"
+      ]
+    },
+    {
+      "id": "native-studio-data",
+      "status": "pending",
+      "verification": "mixed",
+      "note": "Full gate certification pending. Scoped real-aircraft cinematography/native-control checks and delegated ROOT quality review are documented separately; this does not certify real accounts, cross-user privacy, hardware or aircraft integration.",
+      "evidence": [
+        "development/cinematic-checkpoint.md",
+        "development/aircraft-scene-verification.json"
+      ]
+    },
+    {
+      "id": "four-languages-themes",
+      "status": "pending",
+      "verification": "mixed",
+      "note": "Full gate certification pending. Scoped real-aircraft cinematography/native-control checks and delegated ROOT quality review are documented separately; this does not certify real accounts, cross-user privacy, hardware or aircraft integration.",
+      "evidence": [
+        "development/cinematic-checkpoint.md",
+        "development/aircraft-scene-verification.json"
+      ]
+    },
+    {
+      "id": "standalone-files-build",
+      "status": "pending",
+      "verification": "mixed",
+      "note": "Full gate certification pending. Scoped real-aircraft cinematography/native-control checks and delegated ROOT quality review are documented separately; this does not certify real accounts, cross-user privacy, hardware or aircraft integration.",
+      "evidence": [
+        "development/cinematic-checkpoint.md",
+        "development/aircraft-scene-verification.json"
+      ]
+    },
+    {
+      "id": "backend-ownership",
+      "status": "pending",
+      "verification": "mixed",
+      "note": "Full gate certification pending. Scoped real-aircraft cinematography/native-control checks and delegated ROOT quality review are documented separately; this does not certify real accounts, cross-user privacy, hardware or aircraft integration.",
+      "evidence": [
+        "development/cinematic-checkpoint.md",
+        "development/aircraft-scene-verification.json"
+      ]
+    },
+    {
+      "id": "privacy-auth",
+      "status": "pending",
+      "verification": "mixed",
+      "note": "Full gate certification pending. Scoped real-aircraft cinematography/native-control checks and delegated ROOT quality review are documented separately; this does not certify real accounts, cross-user privacy, hardware or aircraft integration.",
+      "evidence": [
+        "development/cinematic-checkpoint.md",
+        "development/aircraft-scene-verification.json"
+      ]
+    },
+    {
+      "id": "licensed-media",
+      "status": "pending",
+      "verification": "mixed",
+      "note": "Full gate certification pending. Scoped real-aircraft cinematography/native-control checks and delegated ROOT quality review are documented separately; this does not certify real accounts, cross-user privacy, hardware or aircraft integration.",
+      "evidence": [
+        "development/cinematic-checkpoint.md",
+        "development/aircraft-scene-verification.json"
+      ]
+    },
+    {
+      "id": "responsive-accessibility-motion",
+      "status": "pending",
+      "verification": "mixed",
+      "note": "Full gate certification pending. Scoped real-aircraft cinematography/native-control checks and delegated ROOT quality review are documented separately; this does not certify real accounts, cross-user privacy, hardware or aircraft integration.",
+      "evidence": [
+        "development/cinematic-checkpoint.md",
+        "development/aircraft-scene-verification.json"
+      ]
+    },
+    {
+      "id": "free-services",
+      "status": "pending",
+      "verification": "mixed",
+      "note": "Full gate certification pending. Scoped real-aircraft cinematography/native-control checks and delegated ROOT quality review are documented separately; this does not certify real accounts, cross-user privacy, hardware or aircraft integration.",
+      "evidence": [
+        "development/cinematic-checkpoint.md",
+        "development/aircraft-scene-verification.json"
+      ]
+    },
+    {
+      "id": "interactive-owner-review",
+      "status": "pending",
+      "verification": "mixed",
+      "note": "Full gate certification pending. Scoped real-aircraft cinematography/native-control checks and delegated ROOT quality review are documented separately; this does not certify real accounts, cross-user privacy, hardware or aircraft integration.",
+      "evidence": [
+        "development/cinematic-checkpoint.md",
+        "development/aircraft-scene-verification.json"
+      ]
+    }
+  ]
+}

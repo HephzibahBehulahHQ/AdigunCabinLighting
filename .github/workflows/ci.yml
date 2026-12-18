@@ -19,6 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Preservation assertions compare original films with their committed baseline.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -31,6 +34,11 @@ jobs:
       - run: npm ci
       - name: Fail on high or critical dependency advisories
         run: npm audit --audit-level=high
+      - name: Validate strict review records and root-delegated frontend scope
+        run: |
+          node scripts/product-release-gate.mjs --report
+          node scripts/owner-reviewed-frontend-release.mjs
+          node --test scripts/owner-reviewed-frontend-release.test.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test
@@ -44,6 +52,8 @@ jobs:
         run: node --test scripts/check-static-release.test.mjs
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - name: Verify real aircraft films and preserved native lighting study
+        run: node scripts/verify-aircraft-scenes.mjs
       - name: Print Playwright failure contexts
         if: failure()
         shell: bash

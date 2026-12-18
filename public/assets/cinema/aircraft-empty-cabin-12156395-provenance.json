@@ -1,0 +1,80 @@
+{
+  "id": "aircraft-empty-cabin-12156395",
+  "title": "Showcase of Airplane Interior",
+  "sourcePage": "https://www.pexels.com/video/showcase-of-airplane-interior-12156395/",
+  "creator": "D e n n y s \u2728",
+  "creatorPage": "https://www.pexels.com/@d-e-n-n-y-s-3661036/",
+  "license": "Pexels License (free stock footage; not Creative Commons or open-source)",
+  "licenseURL": "https://www.pexels.com/license/",
+  "sourceLicenseIdentifier": "Pexels",
+  "downloadedSourceURL": "https://videos.pexels.com/video-files/12156395/12156395-hd_1920_1080_30fps.mp4",
+  "downloadedSourceFile": "Originalsource downloaded and SHA256-verified duringlicensedmediareview; sourceURL and hash retained. Not shipped as a separate stock library.",
+  "downloadedSourceBytes": 14292129,
+  "downloadedSourceSHA256": "f2c013df5f4171686c1db16c9cfffe9c2d74ed355d76e4f517f869560f440b37",
+  "licenseFacts": [
+    "All photos and videos on Pexels are free to use.",
+    "You can modify the photos and videos from Pexels.",
+    "Official licence explicitly lists use on a website, blog or app.",
+    "Do not imply endorsement; do not redistribute/sell on stock or wallpaper platforms; do not use footage as a trademark."
+  ],
+  "adaptation": {
+    "startSeconds": 0,
+    "durationSeconds": 10,
+    "operations": "Silent10s excerpt from the official downloaded1920x1080 derivative. Original full frame retained; no crop, generated content, overlays, simulated fixtures or camera interpolation. VP9/WebM+H264/MP4 encoded locally. Actual passenger-aircraft interior footage.",
+    "audio": "Removed; no soundtrack rights assumed.",
+    "width": 1920,
+    "height": 1080
+  },
+  "visualReview": {
+    "method": "Viewed high-resolution poster and contact sheet sampling source every3seconds over full source duration. Root approved these cleaner empty-cabin sources; first10s selected to avoid end closeups.",
+    "content": "Empty aircraft passenger-cabin rows, central aisle, ceiling/overhead panels and lighting.",
+    "scope": "Licensed real aircraft footage for atmosphere, not a demonstration of AdigunCabinLighting hardware control or manufacturer certification.",
+    "rootReview": "Purpose/quality approved byroot for currentCabin review; all originalcity/nativeStudiofilms retained."
+  },
+  "files": [
+    {
+      "file": "assets/cinema/aircraft-empty-cabin-12156395.webm",
+      "bytes": 5019019,
+      "sha256": "b76d7f58dd3f1e9389016f2ff98ac9e8686d4150f95ffac0996a1efcee7fab3a",
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "vp9",
+            "width": 1920,
+            "height": 1080
+          }
+        ],
+        "format": {
+          "duration": "10.010000"
+        }
+      }
+    },
+    {
+      "file": "assets/cinema/aircraft-empty-cabin-12156395.mp4",
+      "bytes": 5531989,
+      "sha256": "838b1b89d0302347a0e71b009763face0d43968c6c710bbcab413a5d5f2b80e1",
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "width": 1920,
+            "height": 1080
+          }
+        ],
+        "format": {
+          "duration": "10.010000"
+        }
+      }
+    },
+    {
+      "file": "assets/cinema/aircraft-empty-cabin-12156395.jpg",
+      "bytes": 179407,
+      "sha256": "5abcd6dbdd0b440c475041183d83d657070ac39f1940aaa0dcd55f90da3fd285"
+    }
+  ],
+  "preparedAt": "2026-12-18T00:00:39.045521+00:00"
+}

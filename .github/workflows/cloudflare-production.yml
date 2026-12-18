@@ -37,6 +37,10 @@ jobs:
         run: node scripts/production-release-guard.mjs
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Enforce root-reviewed exact frontend source and honest pending gates
+        run: |
+          node scripts/product-release-gate.mjs --report
+          node scripts/owner-reviewed-frontend-release.mjs
       - run: npm ci
       - run: npm run build
       - name: Refuse superseded source immediately before publication

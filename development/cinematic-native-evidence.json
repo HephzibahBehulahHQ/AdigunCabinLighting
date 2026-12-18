@@ -1,0 +1,99 @@
+{
+  "checkedAt": "2026-12-17T23:33:14.225Z",
+  "scope": "Actual product-native GLB renderer, scene controls and export; original Studio/account guard, no injected native account or hardware response",
+  "viewports": [
+    {
+      "width": 1440,
+      "height": 900,
+      "frame": true,
+      "media": true,
+      "studioEntryGuard": true,
+      "noOutsideRuntimeRequests": true,
+      "noProjectOverwrite": true
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "frame": true,
+      "media": true,
+      "studioEntryGuard": true,
+      "noOutsideRuntimeRequests": true,
+      "noProjectOverwrite": true
+    },
+    {
+      "width": 568,
+      "height": 320,
+      "frame": true,
+      "media": true,
+      "studioEntryGuard": true,
+      "noOutsideRuntimeRequests": true,
+      "noProjectOverwrite": true
+    }
+  ],
+  "languages": [
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "en",
+      "actualNativeCanvas": true,
+      "search": true,
+      "adjustment": true
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "de",
+      "actualNativeCanvas": true,
+      "search": true,
+      "adjustment": true
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "yo",
+      "actualNativeCanvas": true,
+      "search": true,
+      "adjustment": true
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "lang": "pcm",
+      "actualNativeCanvas": true,
+      "search": true,
+      "adjustment": true
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "lang": "en",
+      "actualNativeCanvas": true,
+      "search": true,
+      "adjustment": true
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "lang": "de",
+      "actualNativeCanvas": true,
+      "search": true,
+      "adjustment": true
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "lang": "yo",
+      "actualNativeCanvas": true,
+      "search": true,
+      "adjustment": true
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "lang": "pcm",
+      "actualNativeCanvas": true,
+      "search": true,
+      "adjustment": true
+    }
+  ]
+}

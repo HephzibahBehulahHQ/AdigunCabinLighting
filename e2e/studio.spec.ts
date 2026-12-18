@@ -8,7 +8,7 @@ import { createDefaultScenario } from '../operator/scenario-package';
 test('landing opens the working Studio route', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/');
+  await page.goto('/?cinema=0');
   await expect(page.getByRole('heading', { name: 'AdigunCabinLighting', exact: true })).toBeVisible();
   const navigation = page.waitForNavigation();
   await page.getByRole('link', { name: 'Open Studio', exact: true }).click();
@@ -22,7 +22,7 @@ test('landing opens the working Studio route', async ({ page }) => {
 
 test('landing page locale selector switches every public landing section', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.goto('/');
+  await page.goto('/?cinema=0');
   const locale = page.locator('.landing-locale');
   const landing = page.locator('main.landing');
 
@@ -62,7 +62,7 @@ test('selected landing language carries into core Studio panels without adding c
   const fixedPanels = ['.studio-topbar', '.studio-rail', '#cabin-view', '#timeline', '#scene-library', '#zone-inspector'];
   const englishBoxes = await Promise.all(fixedPanels.map((selector) => page.locator(selector).boundingBox()));
 
-  await page.goto('/');
+  await page.goto('/?cinema=0');
   await page.locator('.landing-locale').selectOption('de');
   await page.goto('/studio');
   const studio = page.locator('.studio-shell');
@@ -122,7 +122,7 @@ test('selected landing language carries into core Studio panels without adding c
     ['yo', 'Àwòṣe oni-nọmba àgọ́', 'Gbé jáde'],
     ['pcm', 'Cabin digital twin', 'Export am'],
   ]) {
-    await page.goto('/');
+    await page.goto('/?cinema=0');
     await page.locator('.landing-locale').selectOption(locale);
     await page.goto('/studio');
     await expect(studio).toHaveAttribute('lang', locale);
