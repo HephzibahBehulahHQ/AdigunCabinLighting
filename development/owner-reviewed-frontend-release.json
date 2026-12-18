@@ -10,7 +10,7 @@
     "development/cinematic-checkpoint.md"
   ],
   "scope": "Only this exact ROOT-reviewed cinematic frontend/aircraft-media increment and its gates. No account/backend/hardware service change, real-account/cross-user service certification, OEM endorsement or aircraft control. Native engine/GLB/Studio/account guard retained; diagnostic8-framecapture excluded fromwebsite.",
-  "sourceDigest": "8a763e7615089b43a121308e698ab9facc90b0678b3cb07c0ae4ff58ed6034ee",
+  "sourceDigest": "e3f7cc944cb04e026a8cb9290d070eb0b1282cad1504d1dc218fbe742f73897a",
   "files": [
     ".github/workflows/ci.yml",
     ".github/workflows/cloudflare-production.yml",
