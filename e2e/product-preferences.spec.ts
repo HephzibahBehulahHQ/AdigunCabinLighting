@@ -61,10 +61,14 @@ for (const [width, height] of [[1440, 900], [320, 568], [568, 320]]) {
     await expect(account.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     await account.getByRole('button', { name: 'Close', exact: true }).click();
     await page.locator('.product-studio-footer > a').click();
-    await expect(page.locator('.landing-locale')).toHaveValue('en');
+    await expect(page.locator('.cb-cinema')).toBeVisible();
+    await page.locator('[data-panel=settings]').click();
+    await expect(page.locator('.cb-settings select').first()).toHaveValue('en');
     await expect(page.locator('html')).toHaveAttribute('data-hb-theme', 'dark');
+    await page.locator('.cb-close').click();
     await page.reload();
-    await expect(page.locator('.landing-locale')).toHaveValue('en');
+    await page.locator('[data-panel=settings]').click();
+    await expect(page.locator('.cb-settings select').first()).toHaveValue('en');
     await expect(page.locator('html')).toHaveAttribute('data-hb-theme', 'dark');
   });
 }

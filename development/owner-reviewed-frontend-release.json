@@ -10,7 +10,7 @@
     "development/cinematic-checkpoint.md"
   ],
   "scope": "Only this exact ROOT-reviewed cinematic frontend/aircraft-media increment and its gates. No account/backend/hardware service change, real-account/cross-user service certification, OEM endorsement or aircraft control. Native engine/GLB/Studio/account guard retained; diagnostic8-framecapture excluded fromwebsite.",
-  "sourceDigest": "20cfb23b4c4b17793fa70b16b1d0f5ac786d53d673c6c28f843b9512eb231ec5",
+  "sourceDigest": "8a763e7615089b43a121308e698ab9facc90b0678b3cb07c0ae4ff58ed6034ee",
   "files": [
     ".github/workflows/ci.yml",
     ".github/workflows/cloudflare-production.yml",
@@ -307,5 +307,6 @@
     "Real account sign-in/save/reopen and cross-user backend privacy not executed.",
     "Full native-speaker language review, hardware/bench/airworthiness and photometric certification not executed.",
     "Canonical13gate record remains pending; structural/scoped approval is not full canonical certification."
-  ]
+  ],
+  "regressionNote": "Preference regression uses the actual cinematic Settings control on Studio return/reload; all same language/theme persistence and native Studio/search/account assertions retained. No runtime change."
 }
