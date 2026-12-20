@@ -102,3 +102,43 @@ test('pending email-code prompt survives close and refresh without another email
  expect(begins).toBe(1);
  expect(await page.evaluate(()=>sessionStorage.getItem('adiguncabinlighting/pending-account-prompt-v1'))).toBeNull();
 });
+
+test('locked account dialog closes with Escape and keeps Studio locked until verified sign-in',async({page})=>{
+ test.setTimeout(60000);
+ await page.route('**/api/account',route=>route.fulfill({json:route.request().postDataJSON().step==='capabilities'?{privateWorkspaceEnabled:false}:{step:'guest',remainingMs:0}}));
+ await page.goto('/studio');
+ const account=page.getByRole('dialog',{name:'CabinLighting account'});
+ await expect(account).toContainText('Your four-minute Studio trial has ended.');
+ const heading=account.getByRole('heading');await expect(heading).toBeFocused();
+ await page.keyboard.press('Shift+Tab');
+ await expect(account.getByRole('link',{name:'Back to product page',exact:true})).toBeFocused();
+ await page.keyboard.press('Tab');
+ await expect(account.getByLabel('Email',{exact:true})).toBeFocused();
+ await page.keyboard.press('Escape');
+ await expect(account).toBeHidden();
+ await expect(page.locator('main.studio-shell')).toHaveAttribute('inert','');
+ const reopen=page.getByRole('region',{name:'CabinLighting account',exact:true}).getByRole('button',{name:'CabinLighting account',exact:true});
+ await expect(reopen).toBeFocused();
+ await page.keyboard.press('Enter');
+ await expect(heading).toBeFocused();
+ await account.getByRole('button',{name:'Close',exact:true}).click();
+ await expect(account).toBeHidden();
+ await expect(page.locator('main.studio-shell')).toHaveAttribute('inert','');
+ await expect(reopen).toBeFocused();
+});
+
+test('closing an account panel during a guest session does not dismiss a later expiry',async({page})=>{
+ test.setTimeout(60000);
+ await page.clock.install();
+ await page.goto('/studio');
+ await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','',{timeout:15000});
+ await page.getByRole('button',{name:'2D',exact:true}).click();
+ await page.getByRole('button',{name:'CabinLighting account',exact:true}).click();
+ const account=page.getByRole('dialog',{name:'CabinLighting account'});
+ await account.getByRole('button',{name:'Close',exact:true}).click();
+ await expect(account).toBeHidden();
+ await expect(page.getByRole('button',{name:'CabinLighting account',exact:true})).toBeFocused();
+ await page.clock.fastForward(240001);
+ await expect(account).toBeVisible();
+ await expect(page.locator('main.studio-shell')).toHaveAttribute('inert','');
+});

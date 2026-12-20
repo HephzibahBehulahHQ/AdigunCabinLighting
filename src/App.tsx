@@ -1,3 +1,4 @@
+import {cabinAccountCopy} from './account-copy';
 import {LocalAudioSources} from './local-audio-sources';
 import {ProjectOpenDialog} from './project-open-dialog';
 import {ProjectSaveDialog} from './project-save-dialog';
@@ -1413,8 +1414,16 @@ function StudioWithAccess() {
   const [visual,setVisual]=useState<{mode:'2d'|'3d';hq:boolean}>({mode:'3d',hq:true});
   const updateVisual=useCallback((mode:'2d'|'3d',hq:boolean)=>setVisual(previous=>previous.mode===mode&&previous.hq===hq?previous:{mode,hq}),[]);
   const [open, setOpen] = useState(() => new URLSearchParams(window.location.search).get('account') === '1');
+  const [dismissed,setDismissed]=useState<string|null>(null);
+  const lockKey=access.workspace.instance+':'+access.sessionEnded+':'+access.guest;
+  const accountDismissed=dismissed===lockKey;
+  const reopen=useRef<HTMLButtonElement>(null);
+  const accountText=cabinAccountCopy(readAppLocale());
+  const showAccount=()=>{setDismissed(null);setOpen(true);};
+  const closeAccount=()=>{setDismissed(access.locked?lockKey:null);setOpen(false);requestAnimationFrame(()=>{if(access.locked)reopen.current?.focus();else document.querySelector<HTMLElement>('.studio-topbar button[aria-haspopup="dialog"]')?.focus();});};
   return <>
-    <Studio privateEnabled={access.privateEnabled} key={"studio:"+access.workspace.instance} visual={visual} onVisual={updateVisual} checkingIdentity={access.checkingIdentity} workspace={access.workspace} blocked={access.locked || open} onAccount={() => setOpen(true)} />
-    {(access.locked || open) && <CabinAccount key={"account:"+access.workspace.instance} access={access} close={() => setOpen(false)} />}
+    <Studio privateEnabled={access.privateEnabled} key={"studio:"+access.workspace.instance} visual={visual} onVisual={updateVisual} checkingIdentity={access.checkingIdentity} workspace={access.workspace} blocked={access.locked || open} onAccount={showAccount} />
+    {(open || (access.locked&&!accountDismissed)) && <CabinAccount key={"account:"+access.workspace.instance} access={access} close={closeAccount} />}
+    {access.locked&&accountDismissed&&!open&&<div className="cabin-account-backdrop"><section className="cabin-account" aria-label={accountText.heading}><p>{access.sessionEnded?accountText.again:access.guest==='expired'?accountText.expired:access.guest==='unavailable'?accountText.unavailable:accountText.checking}</p><div className="cabin-account-actions"><button ref={reopen} className="button button-primary" onClick={showAccount}>{accountText.heading}</button><a className="button button-quiet" href="/">{accountText.back}</a></div></section></div>}
   </>;
 }

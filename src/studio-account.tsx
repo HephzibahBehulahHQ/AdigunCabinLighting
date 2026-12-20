@@ -223,8 +223,17 @@ export function CabinAccount({
     }
   }
 
+  const dismiss=()=>{if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current?.controller.abort();close();};
   return <div className="cabin-account-backdrop">
-    <section className="cabin-account" role="dialog" aria-modal="true" aria-labelledby="cabin-account-heading">
+    <section className="cabin-account" role="dialog" aria-modal="true" aria-labelledby="cabin-account-heading" onKeyDown={event=>{
+      if(event.key==='Escape'){event.preventDefault();event.stopPropagation();dismiss();return;}
+      if(event.key!=='Tab')return;
+      const controls=Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]')).filter(control=>control.getClientRects().length>0);
+      if(!controls.length){event.preventDefault();heading.current?.focus();return;}
+      const first=controls[0],last=controls[controls.length-1];
+      if(event.shiftKey&&(document.activeElement===first||document.activeElement===heading.current)){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&(document.activeElement===last||!event.currentTarget.contains(document.activeElement))){event.preventDefault();first.focus();}
+    }}>
       <h2 ref={heading} id="cabin-account-heading" tabIndex={-1}>{text.heading}</h2>
       <p>{access.locked ? access.guest === 'expired' ? access.sessionEnded ? text.again : text.expired : access.guest === 'unavailable' ? text.unavailable : text.checking : text.guide}</p>
       {access.guest === 'unavailable' && <button className="button button-outline" onClick={access.retryGuest}>{text.retry}</button>}
@@ -251,7 +260,7 @@ export function CabinAccount({
       {access.privateEnabled&&access.signedIn&&<div data-private-profile><PrivateAccountPanel scope={access.workspace} locale={readAppLocale()} close={close}/></div>}
       {message && <p role="status">{message}</p>}
       <div className="cabin-account-actions">
-        {!access.locked && <button className="button button-quiet" onClick={()=>{if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current?.controller.abort();close();}}>{text.close}</button>}
+        <button className="button button-quiet" onClick={dismiss}>{text.close}</button>
         <a className="button button-quiet" href="/">{text.back}</a>
       </div>
     </section>
