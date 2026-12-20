@@ -22,7 +22,7 @@ export async function signInStudio(page: Page) {
     const body = route.request().postDataJSON() as { step: string; mode?: string; code?: string };
     if(body.step==='session'){await route.fulfill({json:{step:'signed-in',remainingMs:43200000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}});
     }else if (body.step === 'begin' && body.mode === 'sign-in') {
-      await route.fulfill({ json: { step: 'verify' } });
+      await route.fulfill({ json: { step: 'verify',challengeId:'synthetic-challenge' } });
     } else if (body.step === 'verify' && body.code === '123456') {
       await route.fulfill({ json: { step: 'signed-in', remainingMs: 43200000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false} } });
     } else {

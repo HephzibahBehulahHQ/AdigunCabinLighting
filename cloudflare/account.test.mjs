@@ -27,10 +27,10 @@ function post(data, cookie = "", from = origin) {
     env,
   );
 }
-const begin = (mode, value = password) =>
-  post({ step: "begin", mode, email, password: value });
+const challenges=new Map();
+const begin = async(mode,value=password)=>{const response=await post({step:'begin',mode,email,password:value});if(response.ok){const packet=await response.clone().json();if(packet.step==='verify')challenges.set(cookieFrom(response),packet.challengeId);}return response;};
 const verify = (cookie, code = "123456") =>
-  post({ step: "verify", code }, cookie);
+  post({ step: "verify", code,challengeId:challenges.get(cookie) }, cookie);
 const cookieFrom = (response) =>
   response.headers.get("Set-Cookie").split(";")[0];
 
@@ -91,7 +91,7 @@ test("product registration and every sign-in require email OTP before releasing 
     );
     assert.equal(crossOrigin.status, 403);
     const registration = await begin("register");
-    assert.deepEqual(await registration.json(), { step: "verify" });
+    assert.equal((await registration.json()).step,"verify");
     assert.match(
       registration.headers.get("Set-Cookie"),
       /Secure; HttpOnly; SameSite=Lax/,
@@ -109,17 +109,17 @@ test("product registration and every sign-in require email OTP before releasing 
     assert.equal((await begin("sign-in", "An unrelated password")).status, 401);
     assert.equal(sent, 1);
     const login = await begin("sign-in");
-    assert.deepEqual(await login.json(), { step: "verify" });
+    assert.equal((await login.json()).step,"verify");
     assert.equal(sent, 2);
     const signedIn = await verify(cookieFrom(login));
     assert.equal(signedIn.headers.get("Cache-Control"), "no-store");
     assert.match(signedIn.headers.get("Set-Cookie"), /Max-Age=0/);
     assert.deepEqual(await signedIn.json(), {
-      step: "signed-in", remainingMs: 43200000,user:{id:"test",is_anonymous:false},
+      step: "signed-in", remainingMs: 43200000,challengeId:challenges.get(cookieFrom(login)),user:{id:"test",is_anonymous:false,email},
     });
     const replacement = "New product password 222";
     const recovery = await begin("reset-password", replacement);
-    assert.deepEqual(await recovery.json(), { step: "verify" });
+    assert.equal((await recovery.json()).step,"verify");
     assert.equal((await verify(cookieFrom(recovery), "000000")).status, 401);
     assert.deepEqual(await (await verify(cookieFrom(recovery))).json(), {
       step: "password-reset",
@@ -194,8 +194,9 @@ async function fixture(run,options={}){
  });
  try{
   const begin=await postSession({step:'begin',mode:'sign-in',email:'designer@synthetic.invalid',password:'Product-only fixture pass123'});
-  const verified=await postSession({step:'verify',code:'123456'},sessionCookies(begin).join('; '));
-  assert.equal(verified.status,200);assert.deepEqual(await verified.clone().json(),{step:'signed-in',remainingMs:43200000,user:{id:'fixture-user',is_anonymous:false}});
+  const challengeId=(await begin.clone().json()).challengeId;
+  const verified=await postSession({step:'verify',code:'123456',challengeId},sessionCookies(begin).join('; '));
+  assert.equal(verified.status,200);assert.deepEqual(await verified.clone().json(),{step:'signed-in',remainingMs:43200000,challengeId,user:{id:'fixture-user',is_anonymous:false,email:'designer@synthetic.invalid'}});
   const durable=sessionCookies(verified).find(c=>c.startsWith('__Host-adiguncabinlighting-session='));assert.ok(durable);
   assert.ok(durable.length<3900);assert.ok(!durable.includes('access-v1'));assert.match(verified.headers.getSetCookie().find(s=>s.startsWith('__Host-adiguncabinlighting-session=')),/Secure; HttpOnly; SameSite=Lax/);
   await run({durable,advance:ms=>now+=ms,revoke:()=>allowed=false,expireAccess:()=>expiredAccess=true,counts:()=>({refreshes,rpcCalls})});
@@ -243,3 +244,8 @@ test('local logout deny fence rejects workspace use before provider access',asyn
 test('workspace refresh persists renewed sealed cookie without exposing token payload',()=>fixture(async({durable,expireAccess})=>{
  expireAccess();const response=await postSession({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'project-list'}},durable);assert.equal(response.status,200);assert.match(response.headers.get('Set-Cookie'),/session=/);assert.ok(!JSON.stringify(await response.json()).includes('access-v2'));
 }));
+
+test('swapped cross-tab challenge is rejected before provider verification',async()=>{
+ let verifies=0;const intercepted=mock.method(globalThis,'fetch',async(url)=>{if(url.pathname==='/auth/v1/verify')verifies++;return Response.json(true);});
+ try{const first=await begin('register');const second=await begin('register');const firstId=(await first.clone().json()).challengeId;const secondId=(await second.clone().json()).challengeId;assert.notEqual(firstId,secondId);const response=await post({step:'verify',challengeId:firstId,code:'123456'},cookieFrom(second));assert.equal(response.status,400);assert.equal(verifies,0);}finally{intercepted.mock.restore();}
+});

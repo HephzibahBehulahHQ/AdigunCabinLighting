@@ -1408,7 +1408,7 @@ function StudioWithAccess() {
   const access = useStudioAccess();
   const [open, setOpen] = useState(() => new URLSearchParams(window.location.search).get('account') === '1');
   return <>
-    <Studio key={access.workspace.instance} workspace={access.workspace} blocked={access.locked || open} onAccount={() => setOpen(true)} />
-    {(access.locked || open) && <CabinAccount key={access.workspace.instance} access={access} close={() => setOpen(false)} />}
+    <Studio key={"studio:"+access.workspace.instance} workspace={access.workspace} blocked={access.locked || open} onAccount={() => setOpen(true)} />
+    {(access.locked || open) && <CabinAccount key={"account:"+access.workspace.instance} access={access} close={() => setOpen(false)} />}
   </>;
 }

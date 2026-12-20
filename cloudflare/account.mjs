@@ -166,8 +166,9 @@ async function begin(body, env, origin) {
     }
   }
 
+  const challengeId=crypto.randomUUID();
   const challenge = await seal(env, {
-    mode,
+    challengeId,mode,
     email,
     passwordProof,
     origin,
@@ -175,7 +176,7 @@ async function begin(body, env, origin) {
   });
   return reply(
     200,
-    { step: "verify" },
+    { step: "verify",challengeId },
     cookie(challenge, challengeTime / 1000),
   );
 }
@@ -185,6 +186,7 @@ async function verify(body, request, env, origin) {
   const challenge = await open(env, saved);
   if (
     !challenge ||
+    typeof body.challengeId!=="string"||body.challengeId!==challenge.challengeId||
     challenge.origin !== origin ||
     challenge.expiresAt <= Date.now()
   )
@@ -240,7 +242,7 @@ async function verify(body, request, env, origin) {
   if (recovery) return reply(200, { step: "password-reset" }, cleared);
   const durable = { kind: "session", origin, subject: session.user.id, accessToken: session.access_token, refreshToken: session.refresh_token, expiresAt: Date.now() + sessionDuration };
   const sealed = await sealSession(env, durable);
-  return reply(200, { step: "signed-in", remainingMs: sessionDuration,user:{id:durable.subject,is_anonymous:false} }, [cleared, cookie(sealed, sessionDuration / 1000, sessionCookieName),cookie("",0,logoutCookieName)]);
+  return reply(200, { step: "signed-in", remainingMs: sessionDuration,challengeId:challenge.challengeId,user:{id:durable.subject,is_anonymous:false,email:session.user.email} }, [cleared, cookie(sealed, sessionDuration / 1000, sessionCookieName),cookie("",0,logoutCookieName)]);
 }
 
 async function sessionKey(env) {

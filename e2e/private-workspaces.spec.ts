@@ -12,8 +12,8 @@ test('synthetic transport: named browser save, A→logout→B isolation, A recov
  test.setTimeout(120000);let identity:'A'|'B'|null=null,pending:'A'|'B'='A';
  await context.route('**/api/account',async route=>{const body=route.request().postDataJSON();
  if(body.step==='guest'||body.step==='session')return route.fulfill({json:identity?{step:'signed-in',remainingMs:43200000,user:{id:ids[identity],is_anonymous:false}}:body.step==='guest'?{step:'guest',remainingMs:240000}:{step:'signed-out'}});
- if(body.step==='begin'){pending=body.email.startsWith('B')?'B':'A';return route.fulfill({json:{step:'verify'}});}
- if(body.step==='verify'){identity=pending;return route.fulfill({json:{step:'signed-in',remainingMs:43200000,user:{id:ids[identity],is_anonymous:false}}});}
+ if(body.step==='begin'){pending=body.email.startsWith('B')?'B':'A';return route.fulfill({json:{step:'verify',challengeId:'synthetic-challenge'}});}
+ if(body.step==='verify'){identity=pending;return route.fulfill({json:{step:'signed-in',remainingMs:43200000,challengeId:'synthetic-challenge',user:{id:ids[identity],is_anonymous:false,email:identity+'@example.invalid'}}});}
  if(body.step==='sign-out'){identity=null;return route.fulfill({json:{step:'signed-out'}});}
  if(body.step==='workspace')return route.fulfill({json:{step:'workspace',data:body.payload.operation==='profile-read'?{displayName:'',avatar:''}:[]}});
  return route.fulfill({status:400,json:{error:'unsupported-synthetic-request'}});

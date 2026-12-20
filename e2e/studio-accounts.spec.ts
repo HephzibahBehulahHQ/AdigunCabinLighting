@@ -31,7 +31,7 @@ test('Studio locks when guest time expires and requires a fresh sign-in code', a
       await route.fulfill({ json: { step: 'guest', remainingMs: 20 } });
     } else if (body.step === 'begin') {
       mode = body.mode;
-      await route.fulfill({ json: { step: 'verify' } });
+      await route.fulfill({ json: { step: 'verify',challengeId:'synthetic-challenge' } });
     } else if (body.step === 'verify' && body.code === '123456') {
       if (mode === 'register') {
         registered = true;

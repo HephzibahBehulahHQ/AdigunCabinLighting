@@ -3,7 +3,7 @@ import {expect, test, useStandardRendering} from './account-fixture';
 async function completeNativeSignIn(page: import('@playwright/test').Page) {
   await page.route('**/api/account', async route => {
     const body=route.request().postDataJSON();
-    if(body.step==='begin') await route.fulfill({json:{step:'verify'}});
+    if(body.step==='begin') await route.fulfill({json:{step:'verify',challengeId:'synthetic-challenge'}});
     else if(body.step==='verify') await route.fulfill({json:{step:'signed-in',remainingMs:43_200_000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}});
     else if(body.step==='sign-out') await route.fulfill({json:{step:'signed-out'}});
     else await route.fallback();

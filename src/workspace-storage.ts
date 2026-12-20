@@ -39,3 +39,9 @@ export function activateVerifiedWorkspace(owner: string | null, consent: GuestAd
   for (const listener of listeners) listener();
   return current;
 }
+
+export function consentForVerifiedAttempt(consent:GuestAdoptionConsent|null,expectedChallenge:string|null,expectedEmail:string,verifiedChallenge:unknown,verifiedEmail:unknown){
+ if(!consent)return null;
+ if(!expectedChallenge||expectedChallenge!==verifiedChallenge||typeof verifiedEmail!=='string'||verifiedEmail.trim().toLowerCase()!==expectedEmail.trim().toLowerCase()||consent.used||consent.expiresAt<=Date.now()){consent.used=true;return null;}
+ return consent;
+}

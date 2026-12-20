@@ -1,5 +1,5 @@
 import {PrivateAccountPanel} from './private-account-panel';
-import {activateVerifiedWorkspace,currentWorkspaceScope,subscribeWorkspaceScope,consentToCurrentGuest,type GuestAdoptionConsent} from './workspace-storage';
+import {activateVerifiedWorkspace,currentWorkspaceScope,subscribeWorkspaceScope,consentToCurrentGuest,consentForVerifiedAttempt,type GuestAdoptionConsent} from './workspace-storage';
 import {cabinProject,type CabinProjectState} from './native-project';
 import { cabinAccountCopy } from './account-copy';
 import { readAppLocale } from './studio-localization';
@@ -7,10 +7,10 @@ import { readAppLocale } from './studio-localization';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 
 type Mode = 'sign-in' | 'register' | 'reset-password';
-let resumableChallenge:{email:string;mode:Mode;expiresAt:number}|null=null;
+let resumableChallenge:{email:string;mode:Mode;challengeId:string;expiresAt:number}|null=null;
 type Guest = 'checking' | 'active' | 'expired' | 'unavailable';
-type ServerUser = {id:string;is_anonymous:false};
-type Reply = { step: string; error?: string; remainingMs?: number; user?:ServerUser };
+type ServerUser = {id:string;is_anonymous:false;email?:string};
+type Reply = { step: string; error?: string; remainingMs?: number;challengeId?:string; user?:ServerUser };
 const logoutCookie="__Host-adiguncabinlighting-local-logout";
 let localLogout=false;
 function logoutDenied(){if(localLogout)return true;try{return document.cookie.split(";").some(value=>value.trim()===logoutCookie+"=1");}catch{return true;}}
@@ -131,7 +131,7 @@ export function useStudioAccess() {
   }, [sessionDeadline, acceptSession]);
   useEffect(()=>{
     const clear=()=>{cancelSessionCheck();resumableChallenge=null;deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null,null,true);setGuest('checking');document.body.classList.add('cabin-owner-check');};
-    const restore=async()=>{clear();const started=revision.current;if(logoutDenied()){setGuest('expired');document.body.classList.remove('cabin-owner-check');return;}const controller=new AbortController();activeCheck.current=controller;try{const reply=await request({step:'session'},controller.signal);if(started!==revision.current)return;if(reply.step==='signed-in')acceptSession(reply.remainingMs,reply.user);else{setGuest('expired');setSessionEnded(true);}}catch{if(started===revision.current)setGuest('unavailable');}finally{if(!controller.signal.aborted)document.body.classList.remove('cabin-owner-check');}};
+    const restore=async()=>{clear();const started=revision.current;if(logoutDenied()){setGuest('expired');document.body.classList.remove('cabin-owner-check');return;}const controller=new AbortController();activeCheck.current=controller;let accepted=false;try{const reply=await request({step:'session'},controller.signal);if(started!==revision.current)return;if(reply.step==='signed-in'){acceptSession(reply.remainingMs,reply.user);accepted=true;}else{setGuest('expired');setSessionEnded(true);}}catch{if(started===revision.current)setGuest('unavailable');}finally{if(accepted||started===revision.current)document.body.classList.remove('cabin-owner-check');}};
     const peer=()=>{void restore();};const show=(event:PageTransitionEvent)=>{if(event.persisted)void restore();};
     channel.current?.addEventListener('message',peer);window.addEventListener('pagehide',clear);window.addEventListener('pageshow',show);
     return()=>{channel.current?.removeEventListener('message',peer);window.removeEventListener('pagehide',clear);window.removeEventListener('pageshow',show);};
@@ -163,7 +163,7 @@ export function CabinAccount({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [adoptGuest,setAdoptGuest]=useState(false);
-  const attempt=useRef<{controller:AbortController;consent:GuestAdoptionConsent|null}|null>(resume?{controller:new AbortController(),consent:null}:null);
+  const attempt=useRef<{controller:AbortController;consent:GuestAdoptionConsent|null;challengeId:string|null;email:string}|null>(resume?{controller:new AbortController(),consent:null,challengeId:resume.challengeId,email:resume.email}:null);
   useEffect(()=>()=>{attempt.current?.controller.abort();if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current=null;},[]);
   const resetAttempt=()=>{attempt.current?.controller.abort();if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current=null;resumableChallenge=null;setAdoptGuest(false);};
   useEffect(()=>{const cancel=()=>{attempt.current?.controller.abort();if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current=null;resumableChallenge=null;setWaiting(false);setBusy(false);setCode('');setPassword('');};const peer=typeof BroadcastChannel==='function'?new BroadcastChannel('adiguncabinlighting-identity-v2'):null;peer?.addEventListener('message',cancel);window.addEventListener('pagehide',cancel);return()=>{peer?.close();window.removeEventListener('pagehide',cancel);};},[]);
@@ -178,20 +178,21 @@ export function CabinAccount({
         const clicked = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
         const action = clicked?.value === 'register' ? 'register' : mode;
         resetAttempt();
-        const started={controller:new AbortController(),consent:action==='sign-in'&&adoptGuest?consentToCurrentGuest():null};attempt.current=started;
+        const started={controller:new AbortController(),consent:action==='sign-in'&&adoptGuest?consentToCurrentGuest():null,challengeId:null as string|null,email:email.trim().toLowerCase()};attempt.current=started;
         const result = await request({ step: 'begin', mode: action, email, password },started.controller.signal);
         if(attempt.current!==started||started.controller.signal.aborted)return;
-        if (result.step !== 'verify') throw new Error(text.requestFailed);
-        resumableChallenge={email,mode:action,expiresAt:Date.now()+10*60_000};
+        if (result.step !== 'verify'||typeof result.challengeId!=='string'||!result.challengeId) throw new Error(text.requestFailed);
+        started.challengeId=result.challengeId;
+        resumableChallenge={email,mode:action,challengeId:result.challengeId,expiresAt:Date.now()+10*60_000};
         setWaiting(true);
         setMessage(text.sent);
         return;
       }
       const started=attempt.current;if(!started)throw Error(text.requestFailed);
-      const result = await request({ step: 'verify', code },started.controller.signal);
+      const result = await request({ step: 'verify', code,challengeId:started.challengeId },started.controller.signal);
       if(attempt.current!==started||started.controller.signal.aborted)return;
       if (result.step === 'signed-in') {
-        access.acceptSession(result.remainingMs,result.user,started.consent);
+        access.acceptSession(result.remainingMs,result.user,consentForVerifiedAttempt(started.consent,started.challengeId,started.email,result.challengeId,result.user?.email));
         resetAttempt();close();
       } else if (result.step === 'registered') {
         setMessage(text.registered);
@@ -201,6 +202,7 @@ export function CabinAccount({
       resetAttempt();setWaiting(false);
       setMode('sign-in');
     } catch (error) {
+      if(attempt.current?.consent){attempt.current.consent.used=true;attempt.current.consent=null;}setAdoptGuest(false);
       setMessage(error instanceof Error ? error.message : text.failed);
     } finally {
       setCode('');
