@@ -237,3 +237,7 @@
 
 /* Keep the recovery status on one line so translated labels do not resize the fixed canvas. */
 .local-badge{white-space:nowrap;max-width:160px;overflow:hidden;flex:none}
+
+/* The bottom dock has a viewport allocation, not a content-driven height.
+   Translated controls and expanded audio settings scroll within their panels. */
+@media (min-width:961px){.visual-column{grid-template-rows:minmax(0,1fr) 160px}.timeline-panel,.scene-library{min-height:0;overflow:auto}}
