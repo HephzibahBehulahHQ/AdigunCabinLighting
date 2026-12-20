@@ -71,7 +71,11 @@ test('SPA reentry never renders retired A work before another tab restores verif
  await page.goto('/studio/');await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','',{timeout:15000});await page.getByRole('button',{name:'2D',exact:true}).click();await signIn(page,'A');
  await page.getByRole('button',{name:'Save project',exact:true}).click();const save=page.getByRole('dialog',{name:'Save project'});await save.getByLabel('Project name',{exact:true}).fill('Reentry private A');await save.getByLabel('Choose a destination',{exact:true}).selectOption('browser');await save.getByRole('button',{name:'Save',exact:true}).click();await expect(save).toBeHidden();await expect(page.locator('main.studio-shell')).toContainText('Reentry private A');
  await page.evaluate(()=>{history.pushState({},'', '/?cinema=0');window.dispatchEvent(new Event('cabin-route'));});await expect(page.locator('main.studio-shell')).toHaveCount(0);
- const peer=await context.newPage();await peer.goto('/studio/');await expect(peer.locator('main.studio-shell')).toContainText('Reentry private A',{timeout:15000});await signOut(peer);await signIn(peer,'B');
+ const peer=await context.newPage();await peer.goto('/studio/');await expect(peer.locator('main.studio-shell')).toContainText('Reentry private A',{timeout:15000});
+ // Use the same 2D mode in both tabs before switching owners. Otherwise
+ // the peer rebuilds a software-rendered 3D cabin on every identity change.
+ await peer.getByRole('button',{name:'2D',exact:true}).click();
+ await signOut(peer);await signIn(peer,'B');
  holdRestore=true;await page.bringToFront();await page.evaluate(()=>{history.pushState({},'', '/studio/');window.dispatchEvent(new Event('cabin-route'));});await expect.poll(()=>!!releaseRestore).toBe(true);expect(await page.locator('main.studio-shell').textContent()).not.toContain('Reentry private A');
  holdRestore=false;releaseRestore!();await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','');await expect(page.locator('main.studio-shell')).not.toContainText('Reentry private A');await peer.close();
 });
