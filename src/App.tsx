@@ -4,7 +4,7 @@ import {validateCabinProject} from './native-project';
 import {privateWorkspace,type CloudProject,type PrivateProfile} from './private-workspace';
 import { CinematicEntrance } from './CinematicEntrance';
 import { PREFERENCE_COPY, StudioTools, ThemeToggle, useAppearance, type StudioSearchResult } from './product-preferences';
-import {currentWorkspaceScope,type WorkspaceScope} from './workspace-storage';
+import {currentWorkspaceScope,retireVerifiedWorkspace,type WorkspaceScope} from './workspace-storage';
 import { CabinAccount, useStudioAccess } from './studio-account';
 import './studio-account.css';
 import { LANDING_CHALLENGE_COPY } from './landing-challenge-copy';
@@ -648,7 +648,7 @@ function Channel({ locale, name, value, color, onChange }: { locale: AppLocale; 
   </div>;
 }
 
-function Studio({ blocked, onAccount,workspace,visual,onVisual,checkingIdentity }: { blocked: boolean; onAccount: () => void;workspace:WorkspaceScope;visual:{mode:'2d'|'3d';hq:boolean};onVisual:(mode:'2d'|'3d',hq:boolean)=>void;checkingIdentity:boolean }) {
+function Studio({ blocked, onAccount,workspace,visual,onVisual,checkingIdentity,privateEnabled }: { blocked: boolean; onAccount: () => void;workspace:WorkspaceScope;visual:{mode:'2d'|'3d';hq:boolean};onVisual:(mode:'2d'|'3d',hq:boolean)=>void;checkingIdentity:boolean;privateEnabled:boolean }) {
   const [locale, setLocale] = useState<AppLocale>(readAppLocale);
   const [appearance, setAppearance] = useAppearance();
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -656,7 +656,7 @@ function Studio({ blocked, onAccount,workspace,visual,onVisual,checkingIdentity 
   useEffect(() => { if (blocked) setToolsOpen(false); }, [blocked]);
   const t = (key: StudioCopyKey) => studioText(locale, key);
   const [accountAvatar,setAccountAvatar]=useState('');
-  useEffect(()=>{const controller=new AbortController();const update=(value:PrivateProfile)=>{if(workspace.active)setAccountAvatar(typeof value.avatar==='string'&&value.avatar.length<=350000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value.avatar)?value.avatar:'');};const changed=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail?.instance===workspace.instance)update(detail.profile);};window.addEventListener('cabin-profile-changed',changed);if(workspace.owner)void privateWorkspace(workspace,{operation:'profile-read'},controller.signal).then(value=>update(value as PrivateProfile)).catch(()=>{});return()=>{controller.abort();window.removeEventListener('cabin-profile-changed',changed);};},[workspace]);
+  useEffect(()=>{const controller=new AbortController();const update=(value:PrivateProfile)=>{if(privateEnabled&&workspace.active)setAccountAvatar(typeof value.avatar==='string'&&value.avatar.length<=350000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value.avatar)?value.avatar:'');};const changed=(event:Event)=>{const detail=(event as CustomEvent).detail;if(privateEnabled&&detail?.instance===workspace.instance)update(detail.profile);};window.addEventListener('cabin-profile-changed',changed);if(!privateEnabled)setAccountAvatar('');if(privateEnabled&&workspace.owner)void privateWorkspace(workspace,{operation:'profile-read'},controller.signal).then(value=>update(value as PrivateProfile)).catch(()=>{});return()=>{controller.abort();window.removeEventListener('cabin-profile-changed',changed);};},[workspace,privateEnabled]);
   const [saveOpen,setSaveOpen]=useState(false);
   const [projectOpen,setProjectOpen]=useState(false);
   const [cloudProject,setCloudProject]=useState<CloudProject|null>(null);
@@ -1288,8 +1288,8 @@ function Studio({ blocked, onAccount,workspace,visual,onVisual,checkingIdentity 
         <div className="rail-divider" />
         <span className="rail-label" title={projectName} style={{maxWidth:"100%",overflow:"hidden",whiteSpace:"nowrap",textOverflow:"ellipsis"}}>{t('project')} · {projectName}</span>
         <button aria-label={t('saveScene')} title={t('saveScene')} onClick={saveScene}><Save size={18} /><span>{t('saveScene')}</span></button>
-        {projectOpen&&<ProjectOpenDialog locale={locale} scope={workspace} entries={readProjectIndex(workspace)} openBrowser={loadProject} openFile={file=>loadProject(file.projectId,file.state.projectName!,file.state)} openCloud={()=>{setProjectOpen(false);onAccount();}} saveCurrent={()=>{setProjectOpen(false);setSaveOpen(true);}} close={()=>setProjectOpen(false)}/>}
-        {saveOpen&&<ProjectSaveDialog locale={locale} scope={workspace} projectId={projectId} state={currentProjectState()} row={cloudProject} close={()=>setSaveOpen(false)} saveBrowser={(name,state)=>writeProject(projectId,name,state,workspace)} saved={(name,status,row)=>{workspace.snapshot={projectId,state:{...currentProjectState(),projectName:name}};setProjectName(name);setSaveStatus(status);setCloudProject(row);setNotice(status);}}/>}
+        {projectOpen&&<ProjectOpenDialog locale={locale} privateEnabled={privateEnabled} scope={workspace} entries={readProjectIndex(workspace)} openBrowser={loadProject} openFile={file=>loadProject(file.projectId,file.state.projectName!,file.state)} openCloud={()=>{setProjectOpen(false);onAccount();}} saveCurrent={()=>{setProjectOpen(false);setSaveOpen(true);}} close={()=>setProjectOpen(false)}/>}
+        {saveOpen&&<ProjectSaveDialog locale={locale} privateEnabled={privateEnabled} scope={workspace} projectId={projectId} state={currentProjectState()} row={cloudProject} close={()=>setSaveOpen(false)} saveBrowser={(name,state)=>writeProject(projectId,name,state,workspace)} saved={(name,status,row)=>{workspace.snapshot={projectId,state:{...currentProjectState(),projectName:name}};setProjectName(name);setSaveStatus(status);setCloudProject(row);setNotice(status);}}/>}
         <button aria-label={t('saveProject')} title={t('saveProject')} onClick={saveProject}><Save size={18} /><span>{t('saveProject')}</span></button>
         <button aria-label={t('openProject')} title={t('openProject')} onClick={openProject}><LayoutGrid size={18} /><span>{t('openProject')}</span></button>
         <button aria-label={t('newProject')} title={t('newProject')} onClick={createProject}><Plus size={18} /><span>{t('newProject')}</span></button>
@@ -1398,7 +1398,7 @@ function formatTime(seconds: number) {
 
 export default function App() {
   const [path,setPath]=useState(window.location.pathname);
-  useEffect(()=>{const update=()=>setPath(window.location.pathname);window.addEventListener('cabin-route',update);window.addEventListener('popstate',update);return()=>{window.removeEventListener('cabin-route',update);window.removeEventListener('popstate',update);};},[]);
+  useEffect(()=>{const update=()=>{const next=window.location.pathname;if(next.replace(/\/$/,'')!=='/studio')retireVerifiedWorkspace();setPath(next);};window.addEventListener('cabin-route',update);window.addEventListener('popstate',update);return()=>{window.removeEventListener('cabin-route',update);window.removeEventListener('popstate',update);};},[]);
   const isStudio = path.replace(/\/$/, '') === '/studio';
   return isStudio ? <StudioWithAccess /> : <Landing />;
 }
@@ -1412,7 +1412,7 @@ function StudioWithAccess() {
   const updateVisual=useCallback((mode:'2d'|'3d',hq:boolean)=>setVisual(previous=>previous.mode===mode&&previous.hq===hq?previous:{mode,hq}),[]);
   const [open, setOpen] = useState(() => new URLSearchParams(window.location.search).get('account') === '1');
   return <>
-    <Studio key={"studio:"+access.workspace.instance} visual={visual} onVisual={updateVisual} checkingIdentity={access.checkingIdentity} workspace={access.workspace} blocked={access.locked || open} onAccount={() => setOpen(true)} />
+    <Studio privateEnabled={access.privateEnabled} key={"studio:"+access.workspace.instance} visual={visual} onVisual={updateVisual} checkingIdentity={access.checkingIdentity} workspace={access.workspace} blocked={access.locked || open} onAccount={() => setOpen(true)} />
     {(access.locked || open) && <CabinAccount key={"account:"+access.workspace.instance} access={access} close={() => setOpen(false)} />}
   </>;
 }

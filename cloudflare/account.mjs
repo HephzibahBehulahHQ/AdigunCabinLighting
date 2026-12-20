@@ -36,9 +36,12 @@ async function handleRequest(request, env, origin) {
     if (!request.headers.get("Content-Type")?.startsWith("application/json"))
       return reply(415, { error: "json-required" });
     const body = await request.json().catch(() => null);
-    const bucket = body?.step === "guest" ? "guest:" : "ip:";
+    const operations=new Set(["profile-read","profile-save","project-list","project-read","project-save","project-delete"]);
+    const prefix=env.PRODUCT_ACCOUNT_PREFIX==="adiguncabinlighting_preview"?"adiguncabinlighting_preview":"adiguncabinlighting";
+    const bucket=body?.step==="guest"?"guest:":["session","capabilities"].includes(body?.step)?prefix+":session:":body?.step==="sign-out"?prefix+":logout:":body?.step==="workspace"?prefix+":workspace:"+(operations.has(body.payload?.operation)?body.payload.operation:"invalid")+":" :"ip:";
     if (!(await env.ACCOUNT_LIMITER.limit({ key: bucket + ip })).success)
       return reply(429, { error: "wait-and-retry" });
+    if(body?.step==="capabilities")return reply(200,{privateWorkspaceEnabled:env.PRIVATE_WORKSPACE_ENABLED==="true"});
     if (body?.step === "sign-out") {
       const saved=await openSession(env,readCookie(request,sessionCookieName)||"");
       if(saved?.kind==="session"&&saved.origin===origin&&typeof saved.accessToken==="string"){
@@ -55,6 +58,7 @@ async function handleRequest(request, env, origin) {
       return await guestTrial(body, request, env);
     }
     if (body?.step === "workspace") {
+      if(env.PRIVATE_WORKSPACE_ENABLED!=="true")return reply(503,{error:"private-workspace-not-enabled"});
       if(readCookie(request,logoutCookieName)==="1")return reply(401,{error:"verified-session-required"});
       const restored=await restoreSession(request,env,async(value)=>{
         // The sealed, verified subject is authoritative. The initiating owner is only a stale-request precondition.

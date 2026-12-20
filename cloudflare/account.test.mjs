@@ -176,7 +176,7 @@ test("guest cookies retain one immutable four-minute deadline without Supabase",
 
 // Durable product sessions use the existing registry; no provider users are created.
 const sessionOrigin='https://cabin.example.invalid';
-const sessionEnv={SUPABASE_URL:'https://synthetic.supabase.invalid',SUPABASE_PUBLISHABLE_KEY:'fixture-publishable',ACCOUNT_SECRET:'fixture-encryption-key',ACCOUNT_RPC_PROOF:'fixture-worker-proof',ACCOUNT_LIMITER:{limit:async()=>({success:true})}};
+const sessionEnv={PRIVATE_WORKSPACE_ENABLED:'true',SUPABASE_URL:'https://synthetic.supabase.invalid',SUPABASE_PUBLISHABLE_KEY:'fixture-publishable',ACCOUNT_SECRET:'fixture-encryption-key',ACCOUNT_RPC_PROOF:'fixture-worker-proof',ACCOUNT_LIMITER:{limit:async()=>({success:true})}};
 const postSession=(body,cookie='',overrides={})=>worker.fetch(new Request(sessionOrigin+'/api/account',{method:'POST',headers:{Origin:sessionOrigin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify(body)}),{...sessionEnv,...overrides});
 function sessionCookies(response){return response.headers.getSetCookie().map(s=>s.split(';')[0]).filter(s=>!s.endsWith('='));}
 async function fixture(run,options={}){
@@ -249,3 +249,23 @@ test('swapped cross-tab challenge is rejected before provider verification',asyn
  let verifies=0;const intercepted=mock.method(globalThis,'fetch',async(url)=>{if(url.pathname==='/auth/v1/verify')verifies++;return Response.json(true);});
  try{const first=await begin('register');const second=await begin('register');const firstId=(await first.clone().json()).challengeId;const secondId=(await second.clone().json()).challengeId;assert.notEqual(firstId,secondId);const response=await post({step:'verify',challengeId:firstId,code:'123456'},cookieFrom(second));assert.equal(response.status,400);assert.equal(verifies,0);}finally{intercepted.mock.restore();}
 });
+
+
+test('new private paths default closed and capability never bypasses verified membership',async()=>{
+ const denied=await postSession({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'project-list'}},'',{PRIVATE_WORKSPACE_ENABLED:undefined});assert.equal(denied.status,503);assert.deepEqual(await denied.json(),{error:'private-workspace-not-enabled'});
+ assert.deepEqual(await(await postSession({step:'capabilities'},'',{PRIVATE_WORKSPACE_ENABLED:undefined})).json(),{privateWorkspaceEnabled:false});
+ assert.deepEqual(await(await postSession({step:'capabilities'})).json(),{privateWorkspaceEnabled:true});
+ assert.equal((await postSession({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'project-list'}})).status,401);
+});
+test('counted data categories retain auth caps and independent bounded logout',()=>fixture(async({durable})=>{
+ const counts=new Map();const limiter={limit:async({key})=>{const n=(counts.get(key)||0)+1;counts.set(key,n);return{success:n<=10};}};const send=body=>postSession(body,durable,{ACCOUNT_LIMITER:limiter});
+ for(let n=0;n<6;n++){assert.equal((await send({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'project-list'}})).status,200);assert.equal((await send({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'profile-read'}})).status,200);}
+ for(let n=0;n<4;n++)assert.equal((await send({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'project-list'}})).status,200);
+ assert.equal((await send({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'project-list'}})).status,429);
+ for(let n=0;n<10;n++)assert.equal((await send({step:'begin'})).status,400);
+ assert.equal((await send({step:'begin'})).status,429);
+ assert.equal((await send({step:'sign-out'})).status,200);
+ assert.equal((await(await send({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'profile-read'}})).json()).step,'signed-out');
+ for(let n=0;n<9;n++)assert.equal((await send({step:'sign-out'})).status,200);
+ assert.equal((await send({step:'sign-out'})).status,429);
+}));

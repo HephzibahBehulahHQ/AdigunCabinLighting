@@ -2,10 +2,18 @@ import type {WorkspaceScope} from './workspace-storage';
 import {validateCabinProject,type CabinProjectFile} from './native-project';
 export type CloudProject={id:string;native_id:string;title:string;revision:number;updated_at:string;document?:CabinProjectFile};
 export type PrivateProfile={displayName:string;avatar:string};
+// Production remains closed until explicit hosted acceptance; no browser preference can enable it.
+let enabled=false;
+const capabilityListeners=new Set<()=>void>();
+export const privateWorkspaceEnabled=()=>enabled;
+export const subscribePrivateWorkspace=(listener:()=>void)=>{capabilityListeners.add(listener);return()=>{capabilityListeners.delete(listener);};};
+export function setPrivateWorkspaceEnabled(value:boolean){if(enabled===value)return;enabled=value;for(const listener of capabilityListeners)listener();}
 export async function privateWorkspace(scope:WorkspaceScope,payload:Record<string,unknown>,signal?:AbortSignal):Promise<unknown>{
+ if(!enabled)throw Error('Private workspace unavailable');
  if(!scope.active||!scope.owner)throw Error('Verified account required');
  const response=await fetch('/api/account',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({step:'workspace',expectedUserId:scope.owner,payload}),signal});
  const result=await response.json();
+ if(result.error==='private-workspace-not-enabled')setPrivateWorkspaceEnabled(false);
  if(!scope.active)throw Error('Account workspace changed');
  if(!response.ok||result.step!=='workspace')throw Error(result.error==='project-changed'?'Project changed. Reload before saving.':'Private workspace unavailable');
  return result.data;

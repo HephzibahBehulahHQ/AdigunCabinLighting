@@ -4,6 +4,7 @@ export type WorkspaceScope = {
   active: boolean; snapshot: unknown;
   read: (key: string) => string | null; write: (key: string, value: string) => void;
 };
+const memoryRecovery=new Map<string,string>();
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 export function createWorkspaceScope(owner: string | null, storage: () => StorageLike = () => localStorage): WorkspaceScope {
   if (owner !== null && (!owner || owner.length > 200)) throw new Error('Invalid verified owner');
@@ -11,8 +12,8 @@ export function createWorkspaceScope(owner: string | null, storage: () => Storag
   const prefix = 'adiguncabinlighting/workspace-v2/' + (owner ? 'user/' + encodeURIComponent(owner) : 'guest-document/' + instance) + '/';
   const scope: WorkspaceScope = {
     owner, prefix, instance, active: true, snapshot: null,
-    read(key) { if (!scope.active) return null; try { return storage().getItem(prefix + key); } catch { return null; } },
-    write(key, value) { if (!scope.active) throw new Error('Account workspace changed'); storage().setItem(prefix + key, value); },
+    read(key) { if (!scope.active) return null; if(owner&&key==='recovery-v1'&&memoryRecovery.has(owner))return memoryRecovery.get(owner)!; try { return storage().getItem(prefix + key); } catch { return null; } },
+    write(key, value) { if (!scope.active) throw new Error('Account workspace changed'); try{storage().setItem(prefix+key,value);if(owner&&key==='recovery-v1')memoryRecovery.delete(owner);}catch(error){if(owner&&key==='recovery-v1')memoryRecovery.set(owner,value);throw error;} },
   };
   return scope;
 }
@@ -39,6 +40,8 @@ export function activateVerifiedWorkspace(owner: string | null, consent: GuestAd
   for (const listener of listeners) listener();
   return current;
 }
+
+export function retireVerifiedWorkspace(){return current.owner?activateVerifiedWorkspace(null):current;}
 
 export function consentForVerifiedAttempt(consent:GuestAdoptionConsent|null,expectedChallenge:string|null,expectedEmail:string,verifiedChallenge:unknown,verifiedEmail:unknown){
  if(!consent)return null;

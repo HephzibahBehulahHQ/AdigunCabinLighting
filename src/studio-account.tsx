@@ -1,5 +1,6 @@
+import {privateWorkspaceEnabled,subscribePrivateWorkspace,setPrivateWorkspaceEnabled} from './private-workspace';
 import {PrivateAccountPanel} from './private-account-panel';
-import {activateVerifiedWorkspace,currentWorkspaceScope,subscribeWorkspaceScope,consentToCurrentGuest,consentForVerifiedAttempt,type GuestAdoptionConsent} from './workspace-storage';
+import {activateVerifiedWorkspace,retireVerifiedWorkspace,currentWorkspaceScope,subscribeWorkspaceScope,consentToCurrentGuest,consentForVerifiedAttempt,type GuestAdoptionConsent} from './workspace-storage';
 import {cabinProject,type CabinProjectState} from './native-project';
 import { cabinAccountCopy } from './account-copy';
 import { readAppLocale } from './studio-localization';
@@ -10,7 +11,7 @@ type Mode = 'sign-in' | 'register' | 'reset-password';
 let resumableChallenge:{email:string;mode:Mode;challengeId:string;expiresAt:number}|null=null;
 type Guest = 'checking' | 'active' | 'expired' | 'unavailable';
 type ServerUser = {id:string;is_anonymous:false;email?:string};
-type Reply = { step: string; error?: string; remainingMs?: number;challengeId?:string; user?:ServerUser };
+type Reply = { step: string; error?: string; remainingMs?: number;challengeId?:string; user?:ServerUser;privateWorkspaceEnabled?:boolean };
 const logoutCookie="__Host-adiguncabinlighting-local-logout";
 let localLogout=false;
 function logoutDenied(){if(localLogout)return true;try{return document.cookie.split(";").some(value=>value.trim()===logoutCookie+"=1");}catch{return true;}}
@@ -59,7 +60,11 @@ function requestGuest() {
 }
 
 export function useStudioAccess() {
+  // A fresh Studio mount is unverified until the server restores its actual owner.
+  useState(retireVerifiedWorkspace);
   const workspace=useSyncExternalStore(subscribeWorkspaceScope,currentWorkspaceScope,currentWorkspaceScope);
+  const privateEnabled=useSyncExternalStore(subscribePrivateWorkspace,privateWorkspaceEnabled,()=>false);
+  useEffect(()=>{const controller=new AbortController();setPrivateWorkspaceEnabled(false);void request({step:"capabilities"},controller.signal).then(result=>{if(!controller.signal.aborted)setPrivateWorkspaceEnabled(result.privateWorkspaceEnabled===true);}).catch(()=>{if(!controller.signal.aborted)setPrivateWorkspaceEnabled(false);});return()=>{controller.abort();setPrivateWorkspaceEnabled(false);};},[]);
   const channel=useRef<BroadcastChannel|null>(null);
   useEffect(()=>{if(typeof BroadcastChannel!=="function")return;channel.current=new BroadcastChannel("adiguncabinlighting-identity-v2");return()=>{channel.current?.close();channel.current=null;};},[]);
   const [guest, setGuest] = useState<Guest>('checking');
@@ -103,11 +108,11 @@ export function useStudioAccess() {
     void requestGuest().then(({ step, remainingMs,user }) => {
       if (!active || startedRevision !== revision.current) return;
       if (step === 'signed-in') { if(logoutDenied()){activateVerifiedWorkspace(null);setGuest('expired');return;}acceptSession(remainingMs,user); setGuest('expired'); return; }
-      if (step === 'signed-out') { setSessionEnded(true); setGuest('expired'); return; }
+      if (step === 'signed-out') { retireVerifiedWorkspace();setSessionEnded(true); setGuest('expired'); return; }
       if (step !== 'guest' || typeof remainingMs !== 'number' || !Number.isInteger(remainingMs) || remainingMs < 0 || remainingMs > 240000) throw new Error('Invalid guest deadline');
-      setGuest(remainingMs > 0 ? 'active' : 'expired');
+      retireVerifiedWorkspace();setGuest(remainingMs > 0 ? 'active' : 'expired');
       if (remainingMs > 0) timer = window.setTimeout(() => setGuest('expired'), remainingMs);
-    }).catch(() => { if (active && startedRevision === revision.current) setGuest('unavailable'); });
+    }).catch(() => { if (active && startedRevision === revision.current){retireVerifiedWorkspace();setGuest('unavailable');} });
     return () => { active = false; window.clearTimeout(timer); };
   }, [retry, acceptSession]);
   useEffect(() => {
@@ -137,14 +142,14 @@ export function useStudioAccess() {
     return () => { window.clearTimeout(timer); effectCheck?.abort();if(activeCheck.current===effectCheck)activeCheck.current=null; window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
   }, [sessionDeadline, acceptSession,startIdentityMask,finishIdentityMask]);
   useEffect(()=>{
-    const clear=()=>{cancelSessionCheck();resumableChallenge=null;deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null,null,true);setGuest('checking');return startIdentityMask();};
+    const clear=()=>{cancelSessionCheck();resumableChallenge=null;deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null,null,Boolean(currentWorkspaceScope().owner));setGuest('checking');return startIdentityMask();};
     const restore=async()=>{const mask=clear();const started=revision.current;if(logoutDenied()){setGuest('expired');finishIdentityMask(mask);return;}const controller=new AbortController();activeCheck.current=controller;let accepted=false;try{const reply=await request({step:'session'},controller.signal);if(started!==revision.current)return;if(reply.step==='signed-in'){acceptSession(reply.remainingMs,reply.user);accepted=true;}else{setGuest('expired');setSessionEnded(true);}}catch{if(started===revision.current)setGuest('unavailable');}finally{if(accepted||started===revision.current)finishIdentityMask(mask);}};
     const peer=()=>{void restore();};const show=(event:PageTransitionEvent)=>{if(event.persisted)void restore();};
     channel.current?.addEventListener('message',peer);window.addEventListener('pagehide',clear);window.addEventListener('pageshow',show);
     return()=>{channel.current?.removeEventListener('message',peer);window.removeEventListener('pagehide',clear);window.removeEventListener('pageshow',show);};
   },[acceptSession,cancelSessionCheck,startIdentityMask,finishIdentityMask]);
   return {
-    workspace,guest, signedIn, sessionEnded, checkingIdentity,acceptSession, cancelSessionCheck,
+    workspace,privateEnabled,guest, signedIn, sessionEnded, checkingIdentity,acceptSession, cancelSessionCheck,
     signOut: async () => {
       cancelSessionCheck();markLogout(true);deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null);finishIdentityMask(maskVersion.current);setSessionEnded(true);setGuest("expired");channel.current?.postMessage({type:"identity-changed"});
       const result = await request({ step: 'sign-out' });
@@ -185,7 +190,7 @@ export function CabinAccount({
         const clicked = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
         const action = clicked?.value === 'register' ? 'register' : mode;
         resetAttempt();
-        const started={controller:new AbortController(),consent:action==='sign-in'&&adoptGuest?consentToCurrentGuest():null,challengeId:null as string|null,email:email.trim().toLowerCase()};attempt.current=started;
+        const started={controller:new AbortController(),consent:access.privateEnabled&&action==='sign-in'&&adoptGuest?consentToCurrentGuest():null,challengeId:null as string|null,email:email.trim().toLowerCase()};attempt.current=started;
         const result = await request({ step: 'begin', mode: action, email, password },started.controller.signal);
         if(attempt.current!==started||started.controller.signal.aborted)return;
         if (result.step !== 'verify'||typeof result.challengeId!=='string'||!result.challengeId) throw new Error(text.requestFailed);
@@ -229,7 +234,7 @@ export function CabinAccount({
             <label>{text.email}<input required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
             <label>{mode === 'reset-password' ? text.newPassword : text.password}<input required type="password" minLength={12} maxLength={256} autoComplete={mode === 'reset-password' ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           </>}
-          {!waiting && mode==='sign-in' && !access.workspace.owner && !!access.workspace.snapshot && <><label><input type="checkbox" checked={adoptGuest} onChange={event=>setAdoptGuest(event.target.checked)}/>{text.guestConsent}</label><button type="button" className="button button-outline" onClick={downloadGuest}>{text.downloadGuest}</button><p>{text.guestWarning}</p></>}
+          {access.privateEnabled && !waiting && mode==='sign-in' && !access.workspace.owner && !!access.workspace.snapshot && <label><input type="checkbox" checked={adoptGuest} onChange={event=>setAdoptGuest(event.target.checked)}/>{text.guestConsent}</label>}
           <div className="cabin-account-actions">
             <button className="button button-primary" type="submit" disabled={busy}>{waiting ? text.verify : mode === 'reset-password' ? text.resetCode : text.signIn}</button>
             {!waiting && mode === 'sign-in' && <button className="button button-outline" type="submit" value="register" disabled={busy}>{text.register}</button>}
@@ -242,7 +247,8 @@ export function CabinAccount({
             }}>{waiting ? text.startAgain : mode === 'reset-password' ? text.backSignIn : text.forgot}</button>
           </div>
         </form>}
-      {access.signedIn&&<div data-private-profile><PrivateAccountPanel scope={access.workspace} locale={readAppLocale()} close={close}/></div>}
+      {!access.workspace.owner && !!access.workspace.snapshot && <><button type="button" className="button button-outline" onClick={downloadGuest}>{text.downloadGuest}</button><p>{text.guestWarning}</p></>}
+      {access.privateEnabled&&access.signedIn&&<div data-private-profile><PrivateAccountPanel scope={access.workspace} locale={readAppLocale()} close={close}/></div>}
       {message && <p role="status">{message}</p>}
       <div className="cabin-account-actions">
         {!access.locked && <button className="button button-quiet" onClick={()=>{if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current?.controller.abort();close();}}>{text.close}</button>}
