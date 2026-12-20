@@ -78,10 +78,11 @@ export function useStudioAccess() {
     }
   }, []);
   const signedIn = sessionDeadline > 0;
-  const acceptSession = useCallback((remainingMs: unknown,user:unknown,consent:GuestAdoptionConsent|null=null) => {
+  const acceptSession = useCallback((remainingMs: unknown,user:unknown,consent:GuestAdoptionConsent|null=null,freshVerifiedSignIn=false) => {
     const identity=user as Partial<ServerUser>|undefined;
     if(!identity || typeof identity.id!=="string" || !identity.id || identity.id.length>200 || identity.is_anonymous!==false)throw new Error("Unverified account identity");
     if (typeof remainingMs !== 'number' || !Number.isInteger(remainingMs) || remainingMs <= 0 || remainingMs > 12 * 60 * 60_000) throw new Error('Invalid account session deadline');
+    if(freshVerifiedSignIn)markLogout(false);
     cancelSessionCheck();resumableChallenge=null;
     const changed=currentWorkspaceScope().owner!==identity.id;
     activateVerifiedWorkspace(identity.id,consent);
@@ -193,7 +194,7 @@ export function CabinAccount({
       const result = await request({ step: 'verify', code,challengeId:started.challengeId },started.controller.signal);
       if(attempt.current!==started||started.controller.signal.aborted)return;
       if (result.step === 'signed-in') {
-        access.acceptSession(result.remainingMs,result.user,consentForVerifiedAttempt(started.consent,started.challengeId,started.email,result.challengeId,result.user?.email));
+        access.acceptSession(result.remainingMs,result.user,consentForVerifiedAttempt(started.consent,started.challengeId,started.email,result.challengeId,result.user?.email),true);
         resetAttempt();close();
       } else if (result.step === 'registered') {
         setMessage(text.registered);

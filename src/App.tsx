@@ -1268,7 +1268,7 @@ function Studio({ blocked, onAccount,workspace,visual,onVisual }: { blocked: boo
     ...inspectorZones.map((zone) => ({ id: `zone:${zone.id}`, title: studioZoneName(locale, zone), detail: studioZoneDetail(locale, zone), keywords: zone.id, run: () => { setSelected(zone.id); chooseTab('zones', 'zone-inspector'); requestAnimationFrame(() => document.getElementById('zone-picker')?.focus()); } })),
     ...scenes.map((item) => ({ id: `scene:${item.id}`, title: studioSceneName(locale, item), detail: t('sceneLibrary'), keywords: item.id, run: () => { chooseScene(item.id); chooseTab('scene', 'cabin-view'); } })),
   ];
-  return <main ref={(node) => { if (node) node.inert = blocked; }} className="studio-shell" data-active-tab={tab} lang={locale}>
+  return <main {...{inert:blocked?"":undefined}} className="studio-shell" data-active-tab={tab} lang={locale}>
     <header className="studio-topbar"><div className="product-company-identity"><Brand /><CompanyBrands label={LANDING_COPY[locale].companyLinks} /></div>
       <div className="top-spacer" />
       <div className="top-actions"><span className="mode-pill compact-mode" title={t('offlineStatus')}><i className="status-pulse" /> {t('offlineShort')}</span><button className="button button-quiet button-sm top-save" onClick={saveScene}><Save size={15} /> {t('saveScene')}</button><button className="button button-primary button-sm top-export" onClick={() => void exportCabin4K()}><Download size={15} /> {t('export')}</button><button className="icon-button" title={t('help')} aria-label={t('help')} onClick={() => setNotice(t('studioHelp'))}><CircleHelp size={18} /></button>
