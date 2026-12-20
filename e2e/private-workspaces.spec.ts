@@ -75,3 +75,30 @@ test('SPA reentry never renders retired A work before another tab restores verif
  holdRestore=true;await page.bringToFront();await page.evaluate(()=>{history.pushState({},'', '/studio/');window.dispatchEvent(new Event('cabin-route'));});await expect.poll(()=>!!releaseRestore).toBe(true);expect(await page.locator('main.studio-shell').textContent()).not.toContain('Reentry private A');
  holdRestore=false;releaseRestore!();await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','');await expect(page.locator('main.studio-shell')).not.toContainText('Reentry private A');await peer.close();
 });
+
+test('blocked BroadcastChannel still retires a peer workspace on logout',async({page,context})=>{
+  test.setTimeout(180000); // Same two real software-rendered Studios as the other peer tests.
+  await context.addInitScript(()=>{
+    Object.defineProperty(window,'BroadcastChannel',{configurable:true,value:class {
+      constructor(){throw new DOMException('Unavailable','SecurityError');}
+    }});
+  });
+  let active=true;
+  await context.route('**/api/account',async route=>{
+    const {step}=route.request().postDataJSON();
+    if(step==='sign-out')active=false;
+    const json=step==='capabilities'?{privateWorkspaceEnabled:false}:active?
+      {step:'signed-in',remainingMs:43200000,user:{id:ids.A,is_anonymous:false}}:{step:'signed-out'};
+    await route.fulfill({json});
+  });
+  const peer=await context.newPage();
+  await Promise.all([page,peer].map(async tab=>{
+    await tab.goto('/studio/');
+    await tab.getByRole('button',{name:'2D',exact:true}).click();
+    await expect(tab.locator('main.studio-shell')).not.toHaveAttribute('inert','');
+  }));
+  await signOut(peer);
+  await expect(page.locator('main.studio-shell')).toHaveAttribute('inert','');
+  expect(await page.evaluate(()=>localStorage.getItem('adiguncabinlighting-identity-v2'))).toMatch(/^[a-f0-9-]{36}$/);
+  await peer.close();
+});

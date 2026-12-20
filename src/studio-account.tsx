@@ -13,6 +13,24 @@ type Guest = 'checking' | 'active' | 'expired' | 'unavailable';
 type ServerUser = {id:string;is_anonymous:false;email?:string};
 type Reply = { step: string; error?: string; remainingMs?: number;challengeId?:string; user?:ServerUser;privateWorkspaceEnabled?:boolean };
 const logoutCookie="__Host-adiguncabinlighting-local-logout";
+const identitySignal = 'adiguncabinlighting-identity-v2';
+function openIdentityChannel() {
+  try { return new BroadcastChannel(identitySignal); } catch { return null; }
+}
+function notifyPeers(channel: BroadcastChannel | null) {
+  try { if (channel) { channel.postMessage({type:'identity-changed'}); return; } } catch { /* use storage */ }
+  // An opaque wake-up only. Identity is always restored from the server.
+  try { localStorage.setItem(identitySignal, crypto.randomUUID()); } catch { /* foreground revalidation stays active */ }
+}
+function listenForIdentity(channel: BroadcastChannel | null, onChange: () => void) {
+  const storage = (event: StorageEvent) => { if (event.key === identitySignal) onChange(); };
+  channel?.addEventListener('message',onChange);
+  window.addEventListener('storage',storage);
+  return () => {
+    channel?.removeEventListener('message',onChange);
+    window.removeEventListener('storage',storage);
+  };
+}
 let localLogout=false;
 function logoutDenied(){if(localLogout)return true;try{return document.cookie.split(";").some(value=>value.trim()===logoutCookie+"=1");}catch{return true;}}
 function markLogout(denied:boolean){localLogout=denied;try{document.cookie=logoutCookie+"="+(denied?"1":"")+"; Path=/; Secure; SameSite=Strict; Max-Age="+(denied?31536000:0);}catch{/* in-memory denial remains active */}}
@@ -66,7 +84,7 @@ export function useStudioAccess() {
   const privateEnabled=useSyncExternalStore(subscribePrivateWorkspace,privateWorkspaceEnabled,()=>false);
   useEffect(()=>{const controller=new AbortController();setPrivateWorkspaceEnabled(false);void request({step:"capabilities"},controller.signal).then(result=>{if(!controller.signal.aborted)setPrivateWorkspaceEnabled(result.privateWorkspaceEnabled===true);}).catch(()=>{if(!controller.signal.aborted)setPrivateWorkspaceEnabled(false);});return()=>{controller.abort();setPrivateWorkspaceEnabled(false);};},[]);
   const channel=useRef<BroadcastChannel|null>(null);
-  useEffect(()=>{if(typeof BroadcastChannel!=="function")return;channel.current=new BroadcastChannel("adiguncabinlighting-identity-v2");return()=>{channel.current?.close();channel.current=null;};},[]);
+  useEffect(()=>{channel.current=openIdentityChannel();return()=>{channel.current?.close();channel.current=null;};},[]);
   const [guest, setGuest] = useState<Guest>('checking');
   const [sessionDeadline, setSessionDeadline] = useState(0);
   const [sessionEnded, setSessionEnded] = useState(false);
@@ -96,7 +114,7 @@ export function useStudioAccess() {
     cancelSessionCheck();clearPendingAccountPrompt();
     const changed=currentWorkspaceScope().owner!==identity.id;
     activateVerifiedWorkspace(identity.id,consent);
-    if(changed&&freshVerifiedSignIn)channel.current?.postMessage({type:"identity-changed"});
+    if(changed&&freshVerifiedSignIn)notifyPeers(channel.current);
     setSessionEnded(false);
     deadlineRef.current = Date.now() + remainingMs;
     setSessionDeadline(deadlineRef.current);
@@ -145,13 +163,13 @@ export function useStudioAccess() {
     const clear=(preservePrompt=false)=>{cancelSessionCheck();if(!preservePrompt)clearPendingAccountPrompt();deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null,null,Boolean(currentWorkspaceScope().owner));setGuest('checking');return startIdentityMask();};
     const restore=async(preservePrompt=false)=>{const mask=clear(preservePrompt);const started=revision.current;if(logoutDenied()){setGuest('expired');finishIdentityMask(mask);return;}const controller=new AbortController();activeCheck.current=controller;let accepted=false;try{const reply=await request({step:'session'},controller.signal);if(started!==revision.current)return;if(reply.step==='signed-in'){acceptSession(reply.remainingMs,reply.user);accepted=true;}else{setGuest('expired');setSessionEnded(true);}}catch{if(started===revision.current)setGuest('unavailable');}finally{if(accepted||started===revision.current)finishIdentityMask(mask);}};
     const peer=()=>{void restore();};const hide=()=>{clear(true);};const show=(event:PageTransitionEvent)=>{if(event.persisted)void restore(true);};
-    channel.current?.addEventListener('message',peer);window.addEventListener('pagehide',hide);window.addEventListener('pageshow',show);
-    return()=>{channel.current?.removeEventListener('message',peer);window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',show);};
+    const detach=listenForIdentity(channel.current,peer);window.addEventListener('pagehide',hide);window.addEventListener('pageshow',show);
+    return()=>{detach();window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',show);};
   },[acceptSession,cancelSessionCheck,startIdentityMask,finishIdentityMask]);
   return {
     workspace,privateEnabled,guest, signedIn, sessionEnded, checkingIdentity,acceptSession, cancelSessionCheck,
     signOut: async () => {
-      cancelSessionCheck();clearPendingAccountPrompt();markLogout(true);deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null);finishIdentityMask(maskVersion.current);setSessionEnded(true);setGuest("expired");channel.current?.postMessage({type:"identity-changed"});
+      cancelSessionCheck();clearPendingAccountPrompt();markLogout(true);deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null);finishIdentityMask(maskVersion.current);setSessionEnded(true);setGuest("expired");notifyPeers(channel.current);
       const result = await request({ step: 'sign-out' });
       if (result.step !== 'signed-out') throw new Error('Could not sign out.');
       // Identity was cleared before the request. A late logout response must not clear a newer sign-in.
@@ -178,7 +196,7 @@ export function CabinAccount({
   const attempt=useRef<{controller:AbortController;consent:GuestAdoptionConsent|null;challengeId:string|null;email:string}|null>(resume?{controller:new AbortController(),consent:null,challengeId:resume.challengeId,email:''}:null);
   useEffect(()=>()=>{attempt.current?.controller.abort();if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current=null;},[]);
   const resetAttempt=()=>{attempt.current?.controller.abort();if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current=null;clearPendingAccountPrompt();setAdoptGuest(false);};
-  useEffect(()=>{const cancel=(preservePrompt=false)=>{attempt.current?.controller.abort();if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current=null;if(!preservePrompt)clearPendingAccountPrompt();const pending=preservePrompt?readPendingAccountPrompt():null;if(pending)attempt.current={controller:new AbortController(),consent:null,challengeId:pending.challengeId,email:''};setWaiting(!!pending);setBusy(false);setCode('');setPassword('');};const peer=typeof BroadcastChannel==='function'?new BroadcastChannel('adiguncabinlighting-identity-v2'):null;const peerCancel=()=>cancel();const hide=()=>cancel(true);peer?.addEventListener('message',peerCancel);window.addEventListener('pagehide',hide);return()=>{peer?.close();window.removeEventListener('pagehide',hide);};},[]);
+  useEffect(()=>{const cancel=(preservePrompt=false)=>{attempt.current?.controller.abort();if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current=null;if(!preservePrompt)clearPendingAccountPrompt();const pending=preservePrompt?readPendingAccountPrompt():null;if(pending)attempt.current={controller:new AbortController(),consent:null,challengeId:pending.challengeId,email:''};setWaiting(!!pending);setBusy(false);setCode('');setPassword('');};const peer=openIdentityChannel();const peerCancel=()=>cancel();const hide=()=>cancel(true);const detach=listenForIdentity(peer,peerCancel);window.addEventListener('pagehide',hide);return()=>{detach();peer?.close();window.removeEventListener('pagehide',hide);};},[]);
   const downloadGuest=()=>{try{const snapshot=access.workspace.snapshot as {projectId:string;state:CabinProjectState}|null;if(!snapshot)return;const file=cabinProject(snapshot.projectId,snapshot.state);const url=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download=(file.state.projectName||'CabinLighting').replace(/[<>:"/\\|?*]/g,'-')+'.adigun-cabin.json';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{setMessage(text.failed);}};
 
   async function submit(event: FormEvent<HTMLFormElement>) {
