@@ -648,7 +648,7 @@ function Channel({ locale, name, value, color, onChange }: { locale: AppLocale; 
   </div>;
 }
 
-function Studio({ blocked, onAccount,workspace }: { blocked: boolean; onAccount: () => void;workspace:WorkspaceScope }) {
+function Studio({ blocked, onAccount,workspace,visual,onVisual }: { blocked: boolean; onAccount: () => void;workspace:WorkspaceScope;visual:{mode:'2d'|'3d';hq:boolean};onVisual:(mode:'2d'|'3d',hq:boolean)=>void }) {
   const [locale, setLocale] = useState<AppLocale>(readAppLocale);
   const [appearance, setAppearance] = useAppearance();
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -707,8 +707,9 @@ function Studio({ blocked, onAccount,workspace }: { blocked: boolean; onAccount:
   const [notice, setNotice] = useState('');
   const [tab, setTab] = useState('scene');
   const [menuOpen, setMenuOpen] = useState(false);
-  const [hq4k, setHq4k] = useState(true);
-  const [viewMode, setViewMode] = useState<'2d' | '3d'>('3d');
+  const [hq4k, setHq4k] = useState(visual.hq);
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>(visual.mode);
+  useEffect(()=>onVisual(viewMode,hq4k),[viewMode,hq4k,onVisual]);
   const [cameraView, setCameraView] = useState<'entry' | 'mid-cabin' | 'aft' | 'window-row'>('entry');
   const [configOpen, setConfigOpen] = useState(false);
   const [undo, setUndo] = useState<ZoneState[][]>([]);
@@ -1406,9 +1407,12 @@ export default function App() {
 
 function StudioWithAccess() {
   const access = useStudioAccess();
+  // Retain display preferences across private-workspace teardown; no project data is retained here.
+  const [visual,setVisual]=useState<{mode:'2d'|'3d';hq:boolean}>({mode:'3d',hq:true});
+  const updateVisual=useCallback((mode:'2d'|'3d',hq:boolean)=>setVisual(previous=>previous.mode===mode&&previous.hq===hq?previous:{mode,hq}),[]);
   const [open, setOpen] = useState(() => new URLSearchParams(window.location.search).get('account') === '1');
   return <>
-    <Studio key={"studio:"+access.workspace.instance} workspace={access.workspace} blocked={access.locked || open} onAccount={() => setOpen(true)} />
+    <Studio key={"studio:"+access.workspace.instance} visual={visual} onVisual={updateVisual} workspace={access.workspace} blocked={access.locked || open} onAccount={() => setOpen(true)} />
     {(access.locked || open) && <CabinAccount key={"account:"+access.workspace.instance} access={access} close={() => setOpen(false)} />}
   </>;
 }
