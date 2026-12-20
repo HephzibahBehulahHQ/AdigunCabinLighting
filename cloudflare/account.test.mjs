@@ -115,7 +115,7 @@ test("product registration and every sign-in require email OTP before releasing 
     assert.equal(signedIn.headers.get("Cache-Control"), "no-store");
     assert.match(signedIn.headers.get("Set-Cookie"), /Max-Age=0/);
     assert.deepEqual(await signedIn.json(), {
-      step: "signed-in", remainingMs: 43200000,challengeId:challenges.get(cookieFrom(login)),user:{id:"test",is_anonymous:false,email},
+      step: "signed-in", remainingMs: 43200000,challengeId:challenges.get(cookieFrom(login)),loginNonce:challenges.get(cookieFrom(login)),user:{id:"test",is_anonymous:false,email},
     });
     const replacement = "New product password 222";
     const recovery = await begin("reset-password", replacement);
@@ -196,20 +196,20 @@ async function fixture(run,options={}){
   const begin=await postSession({step:'begin',mode:'sign-in',email:'designer@synthetic.invalid',password:'Product-only fixture pass123'});
   const challengeId=(await begin.clone().json()).challengeId;
   const verified=await postSession({step:'verify',code:'123456',challengeId},sessionCookies(begin).join('; '));
-  assert.equal(verified.status,200);assert.deepEqual(await verified.clone().json(),{step:'signed-in',remainingMs:43200000,challengeId,user:{id:'fixture-user',is_anonymous:false,email:'designer@synthetic.invalid'}});
+  assert.equal(verified.status,200);assert.deepEqual(await verified.clone().json(),{step:'signed-in',remainingMs:43200000,challengeId,loginNonce:challengeId,user:{id:'fixture-user',is_anonymous:false,email:'designer@synthetic.invalid'}});
   const durable=sessionCookies(verified).find(c=>c.startsWith('__Host-adiguncabinlighting-session='));assert.ok(durable);
   assert.ok(durable.length<3900);assert.ok(!durable.includes('access-v1'));assert.match(verified.headers.getSetCookie().find(s=>s.startsWith('__Host-adiguncabinlighting-session=')),/Secure; HttpOnly; SameSite=Lax/);
-  await run({durable,advance:ms=>now+=ms,revoke:()=>allowed=false,expireAccess:()=>expiredAccess=true,counts:()=>({refreshes,rpcCalls})});
+  await run({durable,nonce:challengeId,advance:ms=>now+=ms,revoke:()=>allowed=false,expireAccess:()=>expiredAccess=true,counts:()=>({refreshes,rpcCalls})});
  }finally{fetcher.mock.restore();clock.mock.restore();}
 }
-test('registered cookie restores across reload/reentry without starting or renewing guest lease',()=>fixture(async({durable,advance})=>{
- advance(60000);const response=await postSession({step:'guest',allowStart:true},durable);assert.deepEqual(await response.json(),{step:'signed-in',remainingMs:43140000,user:{id:'fixture-user',is_anonymous:false}});assert.equal(response.headers.get('Set-Cookie'),null);advance(60000);assert.deepEqual(await(await postSession({step:'session'},durable)).json(),{step:'signed-in',remainingMs:43080000,user:{id:'fixture-user',is_anonymous:false}});
+test('registered cookie restores across reload/reentry without starting or renewing guest lease',()=>fixture(async({durable,nonce,advance})=>{
+ advance(60000);const response=await postSession({step:'guest',allowStart:true},durable);assert.deepEqual(await response.json(),{step:'signed-in',remainingMs:43140000,loginNonce:nonce,user:{id:'fixture-user',is_anonymous:false}});assert.equal(response.headers.get('Set-Cookie'),null);advance(60000);assert.deepEqual(await(await postSession({step:'session'},durable)).json(),{step:'signed-in',remainingMs:43080000,loginNonce:nonce,user:{id:'fixture-user',is_anonymous:false}});
 }));
 test('absolute server session expires and cannot be renewed by refresh or guest entry',()=>fixture(async({durable,advance,counts})=>{
  advance(43200000);const response=await postSession({step:'guest',allowStart:true},durable);assert.deepEqual(await response.json(),{step:'signed-out'});assert.match(response.headers.get('Set-Cookie'),/session=;.*Max-Age=0/);assert.deepEqual(counts(),{refreshes:0,rpcCalls:0});
 }));
-test('provider token refresh retains original absolute deadline and verifies exact native membership',()=>fixture(async({durable,advance,expireAccess,counts})=>{
- advance(3600000);expireAccess();const response=await postSession({step:'session'},durable);assert.deepEqual(await response.clone().json(),{step:'signed-in',remainingMs:39600000,user:{id:'fixture-user',is_anonymous:false}});assert.deepEqual(counts(),{refreshes:1,rpcCalls:2});assert.match(response.headers.get('Set-Cookie'),/Max-Age=39600;/);assert.ok(!JSON.stringify(await response.clone().json()).includes('access'));
+test('provider token refresh retains original absolute deadline and verifies exact native membership',()=>fixture(async({durable,nonce,advance,expireAccess,counts})=>{
+ advance(3600000);expireAccess();const response=await postSession({step:'session'},durable);assert.deepEqual(await response.clone().json(),{step:'signed-in',remainingMs:39600000,loginNonce:nonce,user:{id:'fixture-user',is_anonymous:false}});assert.deepEqual(counts(),{refreshes:1,rpcCalls:2});assert.match(response.headers.get('Set-Cookie'),/Max-Age=39600;/);assert.ok(!JSON.stringify(await response.clone().json()).includes('access'));
 }));
 test('revoked product session fails closed without refreshing provider or creating a new trial',()=>fixture(async({durable,revoke,counts})=>{
  revoke();const response=await postSession({step:'guest',allowStart:true},durable);assert.deepEqual(await response.json(),{step:'signed-out'});assert.deepEqual(counts(),{refreshes:0,rpcCalls:1});
@@ -228,21 +228,22 @@ test('product sign-out clears only its durable browser cookie without provider-w
  try{const response=await postSession({step:'sign-out'});assert.deepEqual(await response.json(),{step:'signed-out'});assert.match(response.headers.get('Set-Cookie'),/^__Host-adiguncabinlighting-session=;.*Max-Age=0/);assert.ok(!response.headers.get('Set-Cookie').includes('-trial'));}finally{intercepted.mock.restore();}
 });
 
-test('private workspace requires verified sealed subject and rejects stale initiating owner',()=>fixture(async({durable,revoke})=>{
+test('private workspace requires verified sealed subject and rejects stale initiating owner',()=>fixture(async({durable,nonce,revoke})=>{
  let response=await postSession({step:'workspace',expectedUserId:'other-user',payload:{operation:'project-list'}},durable);assert.equal(response.status,409);
- response=await postSession({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'project-list',expectedOwner:'forged-user'}},durable);assert.deepEqual(await response.json(),{step:'workspace',data:{owner:'fixture-user'}});
- revoke();response=await postSession({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'project-list'}},durable);assert.equal((await response.json()).step,'signed-out');
+ response=await postSession({step:'workspace',expectedUserId:'fixture-user',expectedLoginNonce:'different-login',payload:{operation:'project-list'}},durable);assert.equal(response.status,409);
+ response=await postSession({step:'workspace',expectedUserId:'fixture-user',expectedLoginNonce:nonce,payload:{operation:'project-list',expectedOwner:'forged-user'}},durable);assert.deepEqual(await response.json(),{step:'workspace',data:{owner:'fixture-user'}});
+ revoke();response=await postSession({step:'workspace',expectedUserId:'fixture-user',expectedLoginNonce:nonce,payload:{operation:'project-list'}},durable);assert.equal((await response.json()).step,'signed-out');
 }));
-test('product logout revokes its own verified session and prevents sealed cookie replay',()=>fixture(async({durable})=>{
- const response=await postSession({step:'sign-out'},durable);assert.equal(response.status,200);assert.equal((await response.json()).step,'signed-out');
+test('product logout revokes its own verified session and prevents sealed cookie replay',()=>fixture(async({durable,nonce})=>{
+ const response=await postSession({step:'sign-out',expectedUserId:'fixture-user',expectedLoginNonce:nonce},durable);assert.equal(response.status,200);assert.equal((await response.json()).step,'signed-out');
  assert.equal((await(await postSession({step:'session'},durable)).json()).step,'signed-out');
 }));
 test('local logout deny fence rejects workspace use before provider access',async()=>{
  const response=await postSession({step:'workspace',expectedUserId:'A',payload:{operation:'project-list'}},'__Host-adiguncabinlighting-local-logout=1');assert.equal(response.status,401);
 });
 
-test('workspace refresh persists renewed sealed cookie without exposing token payload',()=>fixture(async({durable,expireAccess})=>{
- expireAccess();const response=await postSession({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'project-list'}},durable);assert.equal(response.status,200);assert.match(response.headers.get('Set-Cookie'),/session=/);assert.ok(!JSON.stringify(await response.json()).includes('access-v2'));
+test('workspace refresh persists renewed sealed cookie without exposing token payload',()=>fixture(async({durable,nonce,expireAccess})=>{
+ expireAccess();const response=await postSession({step:'workspace',expectedUserId:'fixture-user',expectedLoginNonce:nonce,payload:{operation:'project-list'}},durable);assert.equal(response.status,200);assert.match(response.headers.get('Set-Cookie'),/session=/);assert.ok(!JSON.stringify(await response.json()).includes('access-v2'));
 }));
 
 test('swapped cross-tab challenge is rejected before provider verification',async()=>{
@@ -251,21 +252,26 @@ test('swapped cross-tab challenge is rejected before provider verification',asyn
 });
 
 
-test('new private paths default closed and capability never bypasses verified membership',async()=>{
- const denied=await postSession({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'project-list'}},'',{PRIVATE_WORKSPACE_ENABLED:undefined});assert.equal(denied.status,503);assert.deepEqual(await denied.json(),{error:'private-workspace-not-enabled'});
+test('new private paths default closed and capability never bypasses verified membership',async()=>{const nonce='unverified';
+ const denied=await postSession({step:'workspace',expectedUserId:'fixture-user',expectedLoginNonce:nonce,payload:{operation:'project-list'}},'',{PRIVATE_WORKSPACE_ENABLED:undefined});assert.equal(denied.status,503);assert.deepEqual(await denied.json(),{error:'private-workspace-not-enabled'});
  assert.deepEqual(await(await postSession({step:'capabilities'},'',{PRIVATE_WORKSPACE_ENABLED:undefined})).json(),{privateWorkspaceEnabled:false});
  assert.deepEqual(await(await postSession({step:'capabilities'})).json(),{privateWorkspaceEnabled:true});
- assert.equal((await postSession({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'project-list'}})).status,401);
+ assert.equal((await postSession({step:'workspace',expectedUserId:'fixture-user',expectedLoginNonce:nonce,payload:{operation:'project-list'}})).status,401);
 });
-test('counted data categories retain auth caps and independent bounded logout',()=>fixture(async({durable})=>{
+test('counted data categories retain auth caps and independent bounded logout',()=>fixture(async({durable,nonce})=>{
  const counts=new Map();const limiter={limit:async({key})=>{const n=(counts.get(key)||0)+1;counts.set(key,n);return{success:n<=10};}};const send=body=>postSession(body,durable,{ACCOUNT_LIMITER:limiter});
- for(let n=0;n<6;n++){assert.equal((await send({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'project-list'}})).status,200);assert.equal((await send({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'profile-read'}})).status,200);}
- for(let n=0;n<4;n++)assert.equal((await send({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'project-list'}})).status,200);
- assert.equal((await send({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'project-list'}})).status,429);
+ for(let n=0;n<6;n++){assert.equal((await send({step:'workspace',expectedUserId:'fixture-user',expectedLoginNonce:nonce,payload:{operation:'project-list'}})).status,200);assert.equal((await send({step:'workspace',expectedUserId:'fixture-user',expectedLoginNonce:nonce,payload:{operation:'profile-read'}})).status,200);}
+ for(let n=0;n<4;n++)assert.equal((await send({step:'workspace',expectedUserId:'fixture-user',expectedLoginNonce:nonce,payload:{operation:'project-list'}})).status,200);
+ assert.equal((await send({step:'workspace',expectedUserId:'fixture-user',expectedLoginNonce:nonce,payload:{operation:'project-list'}})).status,429);
  for(let n=0;n<10;n++)assert.equal((await send({step:'begin'})).status,400);
  assert.equal((await send({step:'begin'})).status,429);
- assert.equal((await send({step:'sign-out'})).status,200);
- assert.equal((await(await send({step:'workspace',expectedUserId:'fixture-user',payload:{operation:'profile-read'}})).json()).step,'signed-out');
- for(let n=0;n<9;n++)assert.equal((await send({step:'sign-out'})).status,200);
- assert.equal((await send({step:'sign-out'})).status,429);
+ assert.equal((await send({step:'sign-out',expectedUserId:'fixture-user',expectedLoginNonce:nonce})).status,200);
+ assert.equal((await(await send({step:'workspace',expectedUserId:'fixture-user',expectedLoginNonce:nonce,payload:{operation:'profile-read'}})).json()).step,'signed-out');
+ for(let n=0;n<9;n++)assert.equal((await send({step:'sign-out',expectedUserId:'fixture-user',expectedLoginNonce:nonce})).status,200);
+ assert.equal((await send({step:'sign-out',expectedUserId:'fixture-user',expectedLoginNonce:nonce})).status,429);
+}));
+
+test('logout mutation is bound to the initiating stable owner and exact login nonce',()=>fixture(async({durable,nonce})=>{
+ for(const body of [{step:'sign-out',expectedUserId:'another-user',expectedLoginNonce:nonce},{step:'sign-out',expectedUserId:'fixture-user',expectedLoginNonce:'old-login'}]){const response=await postSession(body,durable);assert.equal(response.status,409);assert.equal(response.headers.get('Set-Cookie'),null);}
+ assert.equal((await(await postSession({step:'session'},durable)).json()).step,'signed-in');
 }));

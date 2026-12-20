@@ -32,3 +32,7 @@ it('fresh entry retires only verified owners and preserves owner memory recovery
  const b=activateVerifiedWorkspace('quota-owner-B');expect(b.read('recovery-v1')).toBeNull();retireVerifiedWorkspace();expect(activateVerifiedWorkspace('quota-owner-A').read('recovery-v1')).toContain('A only');
  }finally{retireVerifiedWorkspace();vi.unstubAllGlobals();}
 });
+
+it('a different login nonce for the same verified owner invalidates the old immutable scope',()=>{
+ const first=activateVerifiedWorkspace('nonce-owner',null,false,'login-one');const second=activateVerifiedWorkspace('nonce-owner',null,false,'login-two');expect(first.active).toBe(false);expect(second.instance).not.toBe(first.instance);expect(second.prefix).toBe(first.prefix);expect(second.loginNonce).toBe('login-two');retireVerifiedWorkspace();
+});

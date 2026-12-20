@@ -45,6 +45,7 @@ async function handleRequest(request, env, origin) {
     if (body?.step === "sign-out") {
       const saved=await openSession(env,readCookie(request,sessionCookieName)||"");
       if(saved?.kind==="session"&&saved.origin===origin&&typeof saved.accessToken==="string"){
+        if(typeof saved.loginNonce==='string'&&(body.expectedUserId!==saved.subject||body.expectedLoginNonce!==saved.loginNonce))return reply(409,{error:"account-workspace-changed"});
         const revoked=await provider(env,"/rest/v1/rpc/"+(env.PRODUCT_ACCOUNT_PREFIX||"adiguncabinlighting")+"_revoke_product_session",{},saved.accessToken,"public");
         if(!revoked.ok)return reply(503,{error:"sign-out-unavailable"},cookie("",0,sessionCookieName));
       }
@@ -62,7 +63,7 @@ async function handleRequest(request, env, origin) {
       if(readCookie(request,logoutCookieName)==="1")return reply(401,{error:"verified-session-required"});
       const restored=await restoreSession(request,env,async(value)=>{
         // The sealed, verified subject is authoritative. The initiating owner is only a stale-request precondition.
-        if(typeof body.expectedUserId!=="string"||body.expectedUserId!==value.subject)return reply(409,{error:"account-workspace-changed"});
+        if(typeof body.expectedUserId!=="string"||body.expectedUserId!==value.subject||typeof body.expectedLoginNonce!=="string"||body.expectedLoginNonce!==value.loginNonce)return reply(409,{error:"account-workspace-changed"});
         const allowed=["profile-read","profile-save","project-list","project-read","project-save","project-delete"];
         if(!body.payload||!allowed.includes(body.payload.operation))return reply(400,{error:"invalid-workspace-operation"});
         const response=await provider(env,"/rest/v1/rpc/"+(env.PRODUCT_ACCOUNT_PREFIX||"adiguncabinlighting")+"_private_workspace",{payload:{...body.payload,expectedOwner:body.expectedUserId}},value.accessToken,"public");
@@ -244,9 +245,9 @@ async function verify(body, request, env, origin) {
     );
   if (registration) return reply(200, { step: "registered" }, cleared);
   if (recovery) return reply(200, { step: "password-reset" }, cleared);
-  const durable = { kind: "session", origin, subject: session.user.id, accessToken: session.access_token, refreshToken: session.refresh_token, expiresAt: Date.now() + sessionDuration };
+  const durable = { kind: "session", origin, subject: session.user.id, loginNonce:challenge.challengeId, accessToken: session.access_token, refreshToken: session.refresh_token, expiresAt: Date.now() + sessionDuration };
   const sealed = await sealSession(env, durable);
-  return reply(200, { step: "signed-in", remainingMs: sessionDuration,challengeId:challenge.challengeId,user:{id:durable.subject,is_anonymous:false,email:session.user.email} }, [cleared, cookie(sealed, sessionDuration / 1000, sessionCookieName),cookie("",0,logoutCookieName)]);
+  return reply(200, { step: "signed-in", remainingMs: sessionDuration,challengeId:challenge.challengeId,loginNonce:durable.loginNonce,user:{id:durable.subject,is_anonymous:false,email:session.user.email} }, [cleared, cookie(sealed, sessionDuration / 1000, sessionCookieName),cookie("",0,logoutCookieName)]);
 }
 
 async function sessionKey(env) {
@@ -284,7 +285,7 @@ async function restoreSession(request, env, operation) {
   if (!saved) return null;
   const expired = () => reply(200, { step: "signed-out" }, cookie("", 0, sessionCookieName));
   const value = await openSession(env, saved);
-  if (!value || value.kind !== "session" || value.origin !== new URL(request.url).origin || !Number.isSafeInteger(value.expiresAt) || value.expiresAt <= Date.now() || value.expiresAt > Date.now() + sessionDuration || typeof value.subject !== "string" || !value.subject || typeof value.accessToken !== "string" || !value.accessToken || typeof value.refreshToken !== "string" || !value.refreshToken) return expired();
+  if (!value || value.kind !== "session" || value.origin !== new URL(request.url).origin || !Number.isSafeInteger(value.expiresAt) || value.expiresAt <= Date.now() || value.expiresAt > Date.now() + sessionDuration || typeof value.subject !== "string" || !value.subject || typeof value.loginNonce!=="string" || !value.loginNonce || value.loginNonce.length>200 || typeof value.accessToken !== "string" || !value.accessToken || typeof value.refreshToken !== "string" || !value.refreshToken) return expired();
   let allowed = await sessionMembership(env, value.accessToken);
   let renewed = false;
   if (allowed === null) {
@@ -300,7 +301,7 @@ async function restoreSession(request, env, operation) {
   const remainingMs = Math.max(0, value.expiresAt - Date.now());
   if (!remainingMs) return expired();
   if(operation){const response=await operation(value);if(renewed)response.headers.append("Set-Cookie",cookie(await sealSession(env,value),Math.ceil(remainingMs/1000),sessionCookieName));return response;}
-  return reply(200, { step: "signed-in", remainingMs,user:{id:value.subject,is_anonymous:false} }, renewed ? cookie(await sealSession(env, value), Math.ceil(remainingMs / 1000), sessionCookieName) : undefined);
+  return reply(200, { step: "signed-in", remainingMs,loginNonce:value.loginNonce,user:{id:value.subject,is_anonymous:false} }, renewed ? cookie(await sealSession(env, value), Math.ceil(remainingMs / 1000), sessionCookieName) : undefined);
 }
 
 function provider(env, path, data, token, schema) {

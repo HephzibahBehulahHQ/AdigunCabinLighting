@@ -5,6 +5,7 @@ import { PRESETS } from '../src/scene-engine';
 test('complete versioned scene survives local project save and reload', async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto('/studio');
+  await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','',{timeout:15000});
 
   const source = structuredClone(PRESETS[0]);
   source.id = 'scene-persistence-roundtrip';
@@ -41,6 +42,7 @@ test('complete versioned scene survives local project save and reload', async ({
   expect(saved).toEqual(source);
 
   await page.reload();
+  await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','',{timeout:15000});
   await page.getByRole('button', { name: /Persistence round trip/ }).click();
   await page.getByRole('button', { name: 'More studio actions' }).click();
   const downloadPromise = page.waitForEvent('download');

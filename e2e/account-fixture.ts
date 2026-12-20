@@ -21,11 +21,11 @@ export async function signInStudio(page: Page) {
   await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','',{timeout:15000});
   await page.route('**/api/account', async (route) => {
     const body = route.request().postDataJSON() as { step: string; mode?: string; code?: string };
-    if(body.step==='session'){await route.fulfill({json:{step:'signed-in',remainingMs:43200000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}});
+    if(body.step==='session'){await route.fulfill({json:{step:'signed-in',remainingMs:43200000,loginNonce:'synthetic-designer-login',user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}});
     }else if (body.step === 'begin' && body.mode === 'sign-in') {
       await route.fulfill({ json: { step: 'verify',challengeId:'synthetic-challenge' } });
     } else if (body.step === 'verify' && body.code === '123456') {
-      await route.fulfill({ json: { step: 'signed-in', remainingMs: 43200000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false} } });
+      await route.fulfill({ json: { step: 'signed-in', remainingMs: 43200000,loginNonce:'synthetic-designer-login',user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false} } });
     } else {
       await route.fallback();
     }
@@ -51,6 +51,12 @@ export async function useStandardRendering(page: Page) {
 }
 
 export const authenticatedTest=base.extend<{accountFixture:void}>({accountFixture:[async({context},use)=>{
- await context.route('**/api/account',async route=>{const body=route.request().postDataJSON();if(body.step==='guest'||body.step==='session')return route.fulfill({json:{step:'signed-in',remainingMs:43200000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}});if(body.step==='workspace')return route.fulfill({json:{step:'workspace',data:body.payload.operation==='profile-read'?{displayName:'',avatar:''}:[]}});return route.fulfill({status:400,json:{error:'unsupported-synthetic-request'}});});await use();
+ // A previously verified visual-test session, not a bypass used by account/privacy journeys.
+ await context.addInitScript(()=>localStorage.setItem('adiguncabinlighting/active-login-v4/synthetic-designer-login','1'));
+ await context.route('**/api/account',async route=>{const body=route.request().postDataJSON();if(body.step==='guest'||body.step==='session')return route.fulfill({json:{step:'signed-in',remainingMs:43200000,loginNonce:'synthetic-designer-login',user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}});if(body.step==='workspace')return route.fulfill({json:{step:'workspace',data:body.payload.operation==='profile-read'?{displayName:'',avatar:''}:[]}});return route.fulfill({status:400,json:{error:'unsupported-synthetic-request'}});});await use();
 },{auto:true}]});
 export async function saveBrowserProject(page:Page,name?:string){await page.getByRole('button',{name:'Save project',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Save project'});if(name)await dialog.getByLabel('Project name',{exact:true}).fill(name);await dialog.getByLabel('Choose a destination',{exact:true}).selectOption('browser');await dialog.getByRole('button',{name:'Save',exact:true}).click();await expect(dialog).toBeHidden();}
+
+export async function seedPreviouslyVerifiedLogin(page:Page,nonce='synthetic-restored-login'){
+ await page.addInitScript(nonce=>localStorage.setItem('adiguncabinlighting/active-login-v4/'+nonce,'1'),nonce);
+}

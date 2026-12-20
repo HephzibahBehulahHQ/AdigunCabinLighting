@@ -24,7 +24,7 @@ export function ProjectSaveDialog({locale,privateEnabled=false,scope,projectId,s
    if(destination==='browser'){saveBrowser(name.trim(),document.state);saved(name.trim(),t[11],null);}
    else if(destination==='cloud'){const result=await privateProjects(scope).save(document,row??undefined);if(!scope.active)return;saved(name.trim(),t[13],result);}
    else if(picker){const handle=await picker;if(!scope.active)return;
-    if(scope.owner){const response=await fetch('/api/account',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({step:'session'})});const verified=await response.json();if(!response.ok||verified.step!=='signed-in'||verified.user?.id!==scope.owner||!scope.active)throw Error('Account workspace changed');}
+    if(scope.owner){const response=await fetch('/api/account',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({step:'session'})});const verified=await response.json();if(!response.ok||verified.step!=='signed-in'||verified.user?.id!==scope.owner||verified.loginNonce!==scope.loginNonce||!scope.active)throw Error('Account workspace changed');}
     const writable=await handle.createWritable();if(!scope.active)throw Error('Account workspace changed');await writable.write(JSON.stringify(document,null,2));await writable.close();if(!scope.active)return;saved(name.trim(),t[12],null);
    }else{const url=URL.createObjectURL(new Blob([JSON.stringify(document,null,2)],{type:'application/json'}));const a=window.document.createElement('a');a.href=url;a.download=fileName;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);saved(name.trim(),t[10],null);}
    close();

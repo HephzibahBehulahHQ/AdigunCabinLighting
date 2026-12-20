@@ -10,8 +10,8 @@ export const subscribePrivateWorkspace=(listener:()=>void)=>{capabilityListeners
 export function setPrivateWorkspaceEnabled(value:boolean){if(enabled===value)return;enabled=value;for(const listener of capabilityListeners)listener();}
 export async function privateWorkspace(scope:WorkspaceScope,payload:Record<string,unknown>,signal?:AbortSignal):Promise<unknown>{
  if(!enabled)throw Error('Private workspace unavailable');
- if(!scope.active||!scope.owner)throw Error('Verified account required');
- const response=await fetch('/api/account',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({step:'workspace',expectedUserId:scope.owner,payload}),signal});
+ if(!scope.active||!scope.owner||!scope.loginNonce)throw Error('Verified account required');
+ const response=await fetch('/api/account',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({step:'workspace',expectedUserId:scope.owner,expectedLoginNonce:scope.loginNonce,payload}),signal});
  const result=await response.json();
  if(result.error==='private-workspace-not-enabled')setPrivateWorkspaceEnabled(false);
  if(!scope.active)throw Error('Account workspace changed');
