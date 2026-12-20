@@ -1,4 +1,5 @@
 const cookieName = "__Host-adiguncabinlighting-account";
+const logoutCookieName = "__Host-adiguncabinlighting-local-logout";
 const sessionCookieName = "__Host-adiguncabinlighting-session";
 const sessionDuration = 12 * 60 * 60_000;
 const guestCookieName = "__Host-adiguncabinlighting-trial";
@@ -38,12 +39,34 @@ async function handleRequest(request, env, origin) {
     const bucket = body?.step === "guest" ? "guest:" : "ip:";
     if (!(await env.ACCOUNT_LIMITER.limit({ key: bucket + ip })).success)
       return reply(429, { error: "wait-and-retry" });
-    if (body?.step === "sign-out") return reply(200, { step: "signed-out" }, cookie("", 0, sessionCookieName));
+    if (body?.step === "sign-out") {
+      const saved=await openSession(env,readCookie(request,sessionCookieName)||"");
+      if(saved?.kind==="session"&&saved.origin===origin&&typeof saved.accessToken==="string"){
+        const revoked=await provider(env,"/rest/v1/rpc/"+(env.PRODUCT_ACCOUNT_PREFIX||"adiguncabinlighting")+"_revoke_product_session",{},saved.accessToken,"public");
+        if(!revoked.ok)return reply(503,{error:"sign-out-unavailable"},cookie("",0,sessionCookieName));
+      }
+      return reply(200,{step:"signed-out"},cookie("",0,sessionCookieName));
+    }
     if (["guest", "session"].includes(body?.step)) {
-      const restored = await restoreSession(request, env);
+      const denied=readCookie(request,logoutCookieName)==="1";
+      const restored = denied?null:await restoreSession(request, env);
       if (restored) return restored;
-      if (body.step === "session") return reply(200, { step: "signed-out" });
+      if (body.step === "session") return reply(200, { step: "signed-out" },denied?cookie("",0,sessionCookieName):undefined);
       return await guestTrial(body, request, env);
+    }
+    if (body?.step === "workspace") {
+      if(readCookie(request,logoutCookieName)==="1")return reply(401,{error:"verified-session-required"});
+      const restored=await restoreSession(request,env,async(value)=>{
+        // The sealed, verified subject is authoritative. The initiating owner is only a stale-request precondition.
+        if(typeof body.expectedUserId!=="string"||body.expectedUserId!==value.subject)return reply(409,{error:"account-workspace-changed"});
+        const allowed=["profile-read","profile-save","project-list","project-read","project-save","project-delete"];
+        if(!body.payload||!allowed.includes(body.payload.operation))return reply(400,{error:"invalid-workspace-operation"});
+        const response=await provider(env,"/rest/v1/rpc/"+(env.PRODUCT_ACCOUNT_PREFIX||"adiguncabinlighting")+"_private_workspace",{payload:{...body.payload,expectedOwner:body.expectedUserId}},value.accessToken,"public");
+        const data=await response.json().catch(()=>null);
+        if(!response.ok)return reply(response.status===409?409:503,{error:response.status===409?"project-changed":"workspace-unavailable"});
+        return reply(200,{step:"workspace",data});
+      });
+      return restored||reply(401,{error:"verified-session-required"});
     }
     if (body?.step === "begin") {
       return await begin(body, env, origin);
@@ -217,7 +240,7 @@ async function verify(body, request, env, origin) {
   if (recovery) return reply(200, { step: "password-reset" }, cleared);
   const durable = { kind: "session", origin, subject: session.user.id, accessToken: session.access_token, refreshToken: session.refresh_token, expiresAt: Date.now() + sessionDuration };
   const sealed = await sealSession(env, durable);
-  return reply(200, { step: "signed-in", remainingMs: sessionDuration }, [cleared, cookie(sealed, sessionDuration / 1000, sessionCookieName)]);
+  return reply(200, { step: "signed-in", remainingMs: sessionDuration,user:{id:durable.subject,is_anonymous:false} }, [cleared, cookie(sealed, sessionDuration / 1000, sessionCookieName),cookie("",0,logoutCookieName)]);
 }
 
 async function sessionKey(env) {
@@ -250,7 +273,7 @@ async function sessionMembership(env, accessToken) {
   if (typeof result !== "boolean") throw new Error("Account session unavailable");
   return result;
 }
-async function restoreSession(request, env) {
+async function restoreSession(request, env, operation) {
   const saved = readCookie(request, sessionCookieName);
   if (!saved) return null;
   const expired = () => reply(200, { step: "signed-out" }, cookie("", 0, sessionCookieName));
@@ -270,7 +293,8 @@ async function restoreSession(request, env) {
   if (allowed !== true) return expired();
   const remainingMs = Math.max(0, value.expiresAt - Date.now());
   if (!remainingMs) return expired();
-  return reply(200, { step: "signed-in", remainingMs }, renewed ? cookie(await sealSession(env, value), Math.ceil(remainingMs / 1000), sessionCookieName) : undefined);
+  if(operation){const response=await operation(value);if(renewed)response.headers.append("Set-Cookie",cookie(await sealSession(env,value),Math.ceil(remainingMs/1000),sessionCookieName));return response;}
+  return reply(200, { step: "signed-in", remainingMs,user:{id:value.subject,is_anonymous:false} }, renewed ? cookie(await sealSession(env, value), Math.ceil(remainingMs / 1000), sessionCookieName) : undefined);
 }
 
 function provider(env, path, data, token, schema) {

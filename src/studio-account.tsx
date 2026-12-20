@@ -1,11 +1,20 @@
+import {PrivateAccountPanel} from './private-account-panel';
+import {activateVerifiedWorkspace,currentWorkspaceScope,subscribeWorkspaceScope,consentToCurrentGuest,type GuestAdoptionConsent} from './workspace-storage';
+import {cabinProject,type CabinProjectState} from './native-project';
 import { cabinAccountCopy } from './account-copy';
 import { readAppLocale } from './studio-localization';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 
 type Mode = 'sign-in' | 'register' | 'reset-password';
+let resumableChallenge:{email:string;mode:Mode;expiresAt:number}|null=null;
 type Guest = 'checking' | 'active' | 'expired' | 'unavailable';
-type Reply = { step: string; error?: string; remainingMs?: number };
+type ServerUser = {id:string;is_anonymous:false};
+type Reply = { step: string; error?: string; remainingMs?: number; user?:ServerUser };
+const logoutCookie="__Host-adiguncabinlighting-local-logout";
+let localLogout=false;
+function logoutDenied(){if(localLogout)return true;try{return document.cookie.split(";").some(value=>value.trim()===logoutCookie+"=1");}catch{return true;}}
+function markLogout(denied:boolean){localLogout=denied;try{document.cookie=logoutCookie+"="+(denied?"1":"")+"; Path=/; Secure; SameSite=Strict; Max-Age="+(denied?31536000:0);}catch{/* in-memory denial remains active */}}
 let guestRequest: Promise<Reply> | undefined;
 let guestController: AbortController | undefined;
 
@@ -50,6 +59,9 @@ function requestGuest() {
 }
 
 export function useStudioAccess() {
+  const workspace=useSyncExternalStore(subscribeWorkspaceScope,currentWorkspaceScope,currentWorkspaceScope);
+  const channel=useRef<BroadcastChannel|null>(null);
+  useEffect(()=>{if(typeof BroadcastChannel!=="function")return;channel.current=new BroadcastChannel("adiguncabinlighting-identity-v2");return()=>{channel.current?.close();channel.current=null;};},[]);
   const [guest, setGuest] = useState<Guest>('checking');
   const [sessionDeadline, setSessionDeadline] = useState(0);
   const [sessionEnded, setSessionEnded] = useState(false);
@@ -66,9 +78,14 @@ export function useStudioAccess() {
     }
   }, []);
   const signedIn = sessionDeadline > 0;
-  const acceptSession = useCallback((remainingMs: unknown) => {
+  const acceptSession = useCallback((remainingMs: unknown,user:unknown,consent:GuestAdoptionConsent|null=null) => {
+    const identity=user as Partial<ServerUser>|undefined;
+    if(!identity || typeof identity.id!=="string" || !identity.id || identity.id.length>200 || identity.is_anonymous!==false)throw new Error("Unverified account identity");
     if (typeof remainingMs !== 'number' || !Number.isInteger(remainingMs) || remainingMs <= 0 || remainingMs > 12 * 60 * 60_000) throw new Error('Invalid account session deadline');
-    cancelSessionCheck();
+    cancelSessionCheck();resumableChallenge=null;
+    const changed=currentWorkspaceScope().owner!==identity.id;
+    activateVerifiedWorkspace(identity.id,consent);
+    if(changed)channel.current?.postMessage({type:"identity-changed"});
     setSessionEnded(false);
     deadlineRef.current = Date.now() + remainingMs;
     setSessionDeadline(deadlineRef.current);
@@ -77,9 +94,9 @@ export function useStudioAccess() {
     let active = true;
     let timer: number | undefined;
     const startedRevision = revision.current;
-    void requestGuest().then(({ step, remainingMs }) => {
+    void requestGuest().then(({ step, remainingMs,user }) => {
       if (!active || startedRevision !== revision.current) return;
-      if (step === 'signed-in') { acceptSession(remainingMs); setGuest('expired'); return; }
+      if (step === 'signed-in') { if(logoutDenied()){activateVerifiedWorkspace(null);setGuest('expired');return;}acceptSession(remainingMs,user); setGuest('expired'); return; }
       if (step === 'signed-out') { setSessionEnded(true); setGuest('expired'); return; }
       if (step !== 'guest' || typeof remainingMs !== 'number' || !Number.isInteger(remainingMs) || remainingMs < 0 || remainingMs > 240000) throw new Error('Invalid guest deadline');
       setGuest(remainingMs > 0 ? 'active' : 'expired');
@@ -89,34 +106,43 @@ export function useStudioAccess() {
   }, [retry, acceptSession]);
   useEffect(() => {
     if (!sessionDeadline) return;
-    const timer = window.setTimeout(() => { if (deadlineRef.current !== sessionDeadline) return; revision.current++; deadlineRef.current = 0; setSessionDeadline(0); setSessionEnded(true); setGuest('expired'); }, Math.max(0, sessionDeadline - Date.now()));
+    const timer = window.setTimeout(() => { if (deadlineRef.current !== sessionDeadline) return; revision.current++; deadlineRef.current = 0; setSessionDeadline(0);activateVerifiedWorkspace(null); setSessionEnded(true); setGuest('expired'); }, Math.max(0, sessionDeadline - Date.now()));
     let checking = false;
     const recheck = async () => {
-      if (document.hidden || checking) return;
+      if (checking) return;
       checking = true;
+      document.body.classList.add("cabin-owner-check");
+      if(logoutDenied()){revision.current++;deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null);setSessionEnded(true);setGuest("expired");checking=false;requestAnimationFrame(()=>document.body.classList.remove("cabin-owner-check"));return;}
       const startedRevision = revision.current;
       try {
         const controller = new AbortController();
         activeCheck.current = controller;
         const result = await request({ step: 'session' }, controller.signal);
         if (startedRevision !== revision.current) return;
-        if (result.step === 'signed-in') acceptSession(result.remainingMs);
-        else { revision.current++; deadlineRef.current = 0; setSessionDeadline(0); setSessionEnded(true); setGuest('expired'); }
+        if (result.step === 'signed-in') acceptSession(result.remainingMs,result.user);
+        else { revision.current++; deadlineRef.current = 0; setSessionDeadline(0);activateVerifiedWorkspace(null); setSessionEnded(true); setGuest('expired'); }
       } catch {
-        if (startedRevision === revision.current) { revision.current++; deadlineRef.current = 0; setSessionDeadline(0); setSessionEnded(true); setGuest('unavailable'); }
-      } finally { checking = false; }
+        if (startedRevision === revision.current) { revision.current++; deadlineRef.current = 0; setSessionDeadline(0);activateVerifiedWorkspace(null); setSessionEnded(true); setGuest('unavailable'); }
+      } finally { checking = false;requestAnimationFrame(()=>document.body.classList.remove("cabin-owner-check")); }
     };
     window.addEventListener('focus', recheck);
     document.addEventListener('visibilitychange', recheck);
     return () => { window.clearTimeout(timer); activeCheck.current?.abort(); activeCheck.current = null; window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
   }, [sessionDeadline, acceptSession]);
+  useEffect(()=>{
+    const clear=()=>{cancelSessionCheck();resumableChallenge=null;deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null,null,true);setGuest('checking');document.body.classList.add('cabin-owner-check');};
+    const restore=async()=>{clear();const started=revision.current;if(logoutDenied()){setGuest('expired');document.body.classList.remove('cabin-owner-check');return;}const controller=new AbortController();activeCheck.current=controller;try{const reply=await request({step:'session'},controller.signal);if(started!==revision.current)return;if(reply.step==='signed-in')acceptSession(reply.remainingMs,reply.user);else{setGuest('expired');setSessionEnded(true);}}catch{if(started===revision.current)setGuest('unavailable');}finally{if(!controller.signal.aborted)document.body.classList.remove('cabin-owner-check');}};
+    const peer=()=>{void restore();};const show=(event:PageTransitionEvent)=>{if(event.persisted)void restore();};
+    channel.current?.addEventListener('message',peer);window.addEventListener('pagehide',clear);window.addEventListener('pageshow',show);
+    return()=>{channel.current?.removeEventListener('message',peer);window.removeEventListener('pagehide',clear);window.removeEventListener('pageshow',show);};
+  },[acceptSession,cancelSessionCheck]);
   return {
-    guest, signedIn, sessionEnded, acceptSession, cancelSessionCheck,
+    workspace,guest, signedIn, sessionEnded, acceptSession, cancelSessionCheck,
     signOut: async () => {
-      cancelSessionCheck();
+      cancelSessionCheck();markLogout(true);deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null);setSessionEnded(true);setGuest("expired");channel.current?.postMessage({type:"identity-changed"});
       const result = await request({ step: 'sign-out' });
       if (result.step !== 'signed-out') throw new Error('Could not sign out.');
-      revision.current++; deadlineRef.current = 0; setSessionDeadline(0); setSessionEnded(true); setGuest('expired');
+      revision.current++; deadlineRef.current = 0; setSessionDeadline(0);activateVerifiedWorkspace(null); setSessionEnded(true); setGuest('expired');
     }, locked: !signedIn && guest !== 'active',
     retryGuest: () => { revision.current++; setGuest('checking'); setRetry((count) => count + 1); },
   };
@@ -128,13 +154,20 @@ export function CabinAccount({
   const text = cabinAccountCopy(readAppLocale());
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
-  const [mode, setMode] = useState<Mode>('sign-in');
-  const [email, setEmail] = useState('');
+  const resume=resumableChallenge&&resumableChallenge.expiresAt>Date.now()?resumableChallenge:null;
+  const [mode, setMode] = useState<Mode>(resume?.mode??'sign-in');
+  const [email, setEmail] = useState(resume?.email??'');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [waiting, setWaiting] = useState(false);
+  const [waiting, setWaiting] = useState(!!resume);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [adoptGuest,setAdoptGuest]=useState(false);
+  const attempt=useRef<{controller:AbortController;consent:GuestAdoptionConsent|null}|null>(resume?{controller:new AbortController(),consent:null}:null);
+  useEffect(()=>()=>{attempt.current?.controller.abort();if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current=null;},[]);
+  const resetAttempt=()=>{attempt.current?.controller.abort();if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current=null;resumableChallenge=null;setAdoptGuest(false);};
+  useEffect(()=>{const cancel=()=>{attempt.current?.controller.abort();if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current=null;resumableChallenge=null;setWaiting(false);setBusy(false);setCode('');setPassword('');};const peer=typeof BroadcastChannel==='function'?new BroadcastChannel('adiguncabinlighting-identity-v2'):null;peer?.addEventListener('message',cancel);window.addEventListener('pagehide',cancel);return()=>{peer?.close();window.removeEventListener('pagehide',cancel);};},[]);
+  const downloadGuest=()=>{try{const snapshot=access.workspace.snapshot as {projectId:string;state:CabinProjectState}|null;if(!snapshot)return;const file=cabinProject(snapshot.projectId,snapshot.state);const url=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download=(file.state.projectName||'CabinLighting').replace(/[<>:"/\\|?*]/g,'-')+'.adigun-cabin.json';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{setMessage(text.failed);}};
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -144,22 +177,28 @@ export function CabinAccount({
       if (!waiting) {
         const clicked = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
         const action = clicked?.value === 'register' ? 'register' : mode;
-        const result = await request({ step: 'begin', mode: action, email, password });
+        resetAttempt();
+        const started={controller:new AbortController(),consent:action==='sign-in'&&adoptGuest?consentToCurrentGuest():null};attempt.current=started;
+        const result = await request({ step: 'begin', mode: action, email, password },started.controller.signal);
+        if(attempt.current!==started||started.controller.signal.aborted)return;
         if (result.step !== 'verify') throw new Error(text.requestFailed);
+        resumableChallenge={email,mode:action,expiresAt:Date.now()+10*60_000};
         setWaiting(true);
         setMessage(text.sent);
         return;
       }
-      const result = await request({ step: 'verify', code });
+      const started=attempt.current;if(!started)throw Error(text.requestFailed);
+      const result = await request({ step: 'verify', code },started.controller.signal);
+      if(attempt.current!==started||started.controller.signal.aborted)return;
       if (result.step === 'signed-in') {
-        access.acceptSession(result.remainingMs);
-        close();
+        access.acceptSession(result.remainingMs,result.user,started.consent);
+        resetAttempt();close();
       } else if (result.step === 'registered') {
         setMessage(text.registered);
       } else if (result.step === 'password-reset') {
         setMessage(text.reset);
       } else throw new Error(text.verifyFailed);
-      setWaiting(false);
+      resetAttempt();setWaiting(false);
       setMode('sign-in');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : text.failed);
@@ -181,11 +220,12 @@ export function CabinAccount({
             <label>{text.email}<input required type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
             <label>{mode === 'reset-password' ? text.newPassword : text.password}<input required type="password" minLength={12} maxLength={256} autoComplete={mode === 'reset-password' ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
           </>}
+          {!waiting && mode==='sign-in' && !access.workspace.owner && !!access.workspace.snapshot && <><label><input type="checkbox" checked={adoptGuest} onChange={event=>setAdoptGuest(event.target.checked)}/>{text.guestConsent}</label><button type="button" className="button button-outline" onClick={downloadGuest}>{text.downloadGuest}</button><p>{text.guestWarning}</p></>}
           <div className="cabin-account-actions">
             <button className="button button-primary" type="submit" disabled={busy}>{waiting ? text.verify : mode === 'reset-password' ? text.resetCode : text.signIn}</button>
             {!waiting && mode === 'sign-in' && <button className="button button-outline" type="submit" value="register" disabled={busy}>{text.register}</button>}
             <button className="button button-outline" type="button" disabled={busy} onClick={() => {
-              setMode(waiting || mode === 'reset-password' ? 'sign-in' : 'reset-password');
+              resetAttempt();setMode(waiting || mode === 'reset-password' ? 'sign-in' : 'reset-password');
               setWaiting(false);
               setMessage('');
               setCode('');
@@ -193,9 +233,10 @@ export function CabinAccount({
             }}>{waiting ? text.startAgain : mode === 'reset-password' ? text.backSignIn : text.forgot}</button>
           </div>
         </form>}
+      {access.signedIn&&<PrivateAccountPanel scope={access.workspace} locale={readAppLocale()} close={close}/>}
       {message && <p role="status">{message}</p>}
       <div className="cabin-account-actions">
-        {!access.locked && <button className="button button-quiet" onClick={close}>{text.close}</button>}
+        {!access.locked && <button className="button button-quiet" onClick={()=>{if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current?.controller.abort();close();}}>{text.close}</button>}
         <a className="button button-quiet" href="/">{text.back}</a>
       </div>
     </section>

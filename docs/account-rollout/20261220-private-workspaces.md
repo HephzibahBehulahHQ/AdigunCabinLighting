@@ -1,0 +1,27 @@
+# CabinLighting account and saving rollout — in review
+
+This product adopts the 20 December 2026 HB account-and-saving standard as a read-only design reference. It has no Global, hallo, or Brand Rules runtime dependency. The aircraft Studio remains simulation-only; no hardware output is enabled.
+
+## Product-owned implementation
+
+- Stable verified server subject, never an email or anonymous/demo identity, owns named browser projects and recovery.
+- Guest storage is document-only. Unknown historic shared browser keys and guest data from old documents are quarantined, not assigned to a new account or deleted. Download before leaving a guest document.
+- Exact-attempt consent before sign-in can offer that document's guest project for explicit import. Consent expires, is consumed once, and is cancelled by dismissal, mode changes, navigation and peer identity changes. A restored session never adopts a guest project.
+- Logout, peer identity changes, expiry and Back/forward navigation invalidate the old canvas, pending callbacks and immutable audio scope. Audio lives in an owner-specific IndexedDB database. Late requests cannot switch to another owner's database.
+- Manual Save requires a name and explicit browser, native-file or account destination. Browser recovery is labelled separately. Supported OS file pickers open directly from the user action; the compatibility download does not claim a durable disk acknowledgement. Cancellation does not rename/save the project.
+- Full native project files use `AdigunCabinLightingProject` v1 / `.adigun-cabin.json`, preserving scene, zone, cabin and mesh identity. Audio blobs remain in their owner's browser and are explicitly excluded. Existing scene/scenario exports retain their distinct meanings.
+- Private profile/avatar and account projects use the existing sealed-cookie account service. The actual verified subject authorizes the operation; the initiating subject is only a stale-client precondition. The security-invoker product RPC additionally checks expected owner, product-verified provider session and row-level ownership. Cloud update/delete require the previously read revision. No provider token is exposed to the page.
+
+## Applied database receipt — do not replay
+
+ROOT applied `20261220114029_adiguncabinlighting_private_workspaces` to the existing main Supabase project after independent PostgreSQL/PGlite role proof. Exact source SHA-256:
+
+`0ddad72faed0c4495504f31c2f16f8de339bc31b3f5a560ab78c26aa2cf79639`
+
+Source: `supabase/migrations/DRAFT_20261220_private_workspaces.sql` (retained byte-for-byte, despite its original draft filename). Root verified both new tables have RLS, one restrictive verified-session policy each, no anonymous read/RPC, no authenticated TRUNCATE, and authenticated RPC access. Existing product membership/provider settings were not recreated. The strengthened helper also requires provider session/user identity, provider expiry, JWT expiry and confirmed email; logout revokes only the same product session.
+
+## Validation and release boundary
+
+The isolated PostgreSQL/PGlite harness uses the actual product helper and migration source. It exercises two owners, forged ownership, anonymous/unverified/expired/revoked access, profile separation, insert/read/list/update/delete RPCs and stale revisions. Browser transport fixtures are synthetic and explicitly labelled; they do not prove hosted real-account mail or privacy acceptance.
+
+The full canonical release checklist, real two-account HTTP/mail acceptance, actual owner-operated file picker and complete deployment validation remain pending. No source approval from a prior frontend-only release applies to this increment. Deployment requires a fresh exact-source reviewed release record, full required CI and a clear publishing window.

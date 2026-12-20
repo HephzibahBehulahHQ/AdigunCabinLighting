@@ -20,10 +20,11 @@ export const test = base.extend<{ accountFixture: void }>({
 export async function signInStudio(page: Page) {
   await page.route('**/api/account', async (route) => {
     const body = route.request().postDataJSON() as { step: string; mode?: string; code?: string };
-    if (body.step === 'begin' && body.mode === 'sign-in') {
+    if(body.step==='session'){await route.fulfill({json:{step:'signed-in',remainingMs:43200000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}});
+    }else if (body.step === 'begin' && body.mode === 'sign-in') {
       await route.fulfill({ json: { step: 'verify' } });
     } else if (body.step === 'verify' && body.code === '123456') {
-      await route.fulfill({ json: { step: 'signed-in', remainingMs: 43200000 } });
+      await route.fulfill({ json: { step: 'signed-in', remainingMs: 43200000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false} } });
     } else {
       await route.fallback();
     }
@@ -46,3 +47,8 @@ export async function useStandardRendering(page: Page) {
   if (await quality.getAttribute('aria-pressed') === 'true') await quality.click();
   await expect(quality).toHaveAttribute('aria-pressed', 'false');
 }
+
+export const authenticatedTest=base.extend<{accountFixture:void}>({accountFixture:[async({context},use)=>{
+ await context.route('**/api/account',async route=>{const body=route.request().postDataJSON();if(body.step==='guest'||body.step==='session')return route.fulfill({json:{step:'signed-in',remainingMs:43200000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}});if(body.step==='workspace')return route.fulfill({json:{step:'workspace',data:body.payload.operation==='profile-read'?{displayName:'',avatar:''}:[]}});return route.fulfill({status:400,json:{error:'unsupported-synthetic-request'}});});await use();
+},{auto:true}]});
+export async function saveBrowserProject(page:Page,name?:string){await page.getByRole('button',{name:'Save project',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Save project'});if(name)await dialog.getByLabel('Project name',{exact:true}).fill(name);await dialog.getByLabel('Choose a destination',{exact:true}).selectOption('browser');await dialog.getByRole('button',{name:'Save',exact:true}).click();await expect(dialog).toBeHidden();}

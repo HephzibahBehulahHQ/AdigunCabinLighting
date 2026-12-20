@@ -17,3 +17,4 @@
 @media (max-width: 360px) {
   .studio-topbar .top-save, .studio-topbar .top-export { display: none; }
 }
+body.cabin-owner-check .studio-shell,body.cabin-owner-check .cabin-account-backdrop{visibility:hidden;pointer-events:none}

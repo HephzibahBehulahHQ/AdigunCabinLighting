@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { expect, test } from './account-fixture';
+import { expect, authenticatedTest as test, saveBrowserProject } from './account-fixture';
 import { PRESETS } from '../src/scene-engine';
 
 test('complete versioned scene survives local project save and reload', async ({ page }) => {
@@ -27,14 +27,14 @@ test('complete versioned scene survives local project save and reload', async ({
   await expect(page.getByRole('status')).toContainText('imported and validated');
   await expect(page.getByRole('button', { name: /Persistence round trip/ })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Save project' }).click();
-  await expect(page.getByRole('status')).toContainText('saved locally');
+  await saveBrowserProject(page);
+  await expect(page.getByRole('status')).toContainText('Saved in this browser');
 
   const saved = await page.evaluate((sceneId) => {
-    const projectId = localStorage.getItem('adigun-cabin-active-project:v1');
+    const projectId = localStorage.getItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-active-project:v1');
     const key = projectId && projectId !== 'default'
-      ? `adigun-cabin-studio:v1:${projectId}`
-      : 'adigun-cabin-studio:v1';
+      ? `adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1:${projectId}`
+      : 'adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1';
     const project = JSON.parse(localStorage.getItem(key) ?? '{}');
     return project.scenes?.find((scene: { id: string }) => scene.id === sceneId);
   }, source.id);

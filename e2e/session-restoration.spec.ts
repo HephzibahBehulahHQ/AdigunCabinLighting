@@ -4,7 +4,7 @@ async function completeNativeSignIn(page: import('@playwright/test').Page) {
   await page.route('**/api/account', async route => {
     const body=route.request().postDataJSON();
     if(body.step==='begin') await route.fulfill({json:{step:'verify'}});
-    else if(body.step==='verify') await route.fulfill({json:{step:'signed-in',remainingMs:43_200_000}});
+    else if(body.step==='verify') await route.fulfill({json:{step:'signed-in',remainingMs:43_200_000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}});
     else if(body.step==='sign-out') await route.fulfill({json:{step:'signed-out'}});
     else await route.fallback();
   });
@@ -20,7 +20,7 @@ async function completeNativeSignIn(page: import('@playwright/test').Page) {
 test('registered Studio entry restores the server session without starting a landing trial', async ({page}) => {
   test.setTimeout(90_000);
   let requests = 0;
-  await page.route('**/api/account', async route => { requests++; await route.fulfill({json:{step:'signed-in',remainingMs:3_600_000}}); });
+  await page.route('**/api/account', async route => { requests++; await route.fulfill({json:{step:'signed-in',remainingMs:3_600_000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}}); });
   await page.goto('/');
   await expect(page.getByRole('heading',{name:'AdigunCabinLighting',exact:true})).toBeVisible();
   expect(requests).toBe(0);
@@ -37,22 +37,22 @@ test('revoked native membership locks the existing workspace while retaining the
   test.setTimeout(90_000);
   await page.route('**/api/account', async route => {
     const body=route.request().postDataJSON();
-    await route.fulfill({json:body.step==='session'?{step:'signed-out'}:{step:'signed-in',remainingMs:3_600_000}});
+    await route.fulfill({json:body.step==='session'?{step:'signed-out'}:{step:'signed-in',remainingMs:3_600_000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}});
   });
   await page.goto('/studio');
   await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','', {timeout:15_000});
   await useStandardRendering(page);
-  const stateBefore=await page.evaluate(()=>localStorage.getItem('adigun-cabin-studio:v1'));
+  const stateBefore=await page.evaluate(()=>localStorage.getItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1'));
   const response=page.waitForResponse(r=>r.url().endsWith('/api/account')&&r.request().postDataJSON()?.step==='session');
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await response;
   await expect(page.locator('main.studio-shell')).toHaveAttribute('inert','');
-  expect(await page.evaluate(()=>localStorage.getItem('adigun-cabin-studio:v1'))).toBe(stateBefore);
-  // Use the existing native password + fresh email-code path; the project stays mounted.
+  expect(await page.evaluate(()=>localStorage.getItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1'))).toBe(stateBefore);
+  // Existing native password + fresh code restores only the verified owner’s namespaced draft.
   const account=page.getByRole('dialog',{name:'CabinLighting account'});
   await expect(account).toContainText('Sign in again');
   await completeNativeSignIn(page);
-  expect(await page.evaluate(()=>localStorage.getItem('adigun-cabin-studio:v1'))).toBe(stateBefore);
+  expect(await page.evaluate(()=>localStorage.getItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1'))).toBe(stateBefore);
 });
 
 test('a stale revoked-session response cannot override a newer verified sign-in', async ({page}) => {
@@ -63,7 +63,7 @@ test('a stale revoked-session response cannot override a newer verified sign-in'
   await page.route('**/api/account', async route => {
     const body=route.request().postDataJSON();
     if(body.step==='session') {await new Promise<void>(resolve=>{release=resolve;});await route.fulfill({json:{step:'signed-out'}}).catch(()=>{});}
-    else await route.fulfill({json:{step:'signed-in',remainingMs:3_600_000}});
+    else await route.fulfill({json:{step:'signed-in',remainingMs:3_600_000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}});
   });
   await page.goto('/studio');
   await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','', {timeout:15_000});
@@ -82,14 +82,14 @@ test('a stale revoked-session response cannot override a newer verified sign-in'
 
 test('the restored server deadline locks Studio without discarding its current draft', async ({page}) => {
   test.setTimeout(90_000);
-  await page.addInitScript(()=>localStorage.setItem('adigun-cabin-studio:v1',JSON.stringify({projectName:'Persistent deadline draft',intensity:64})));
+  await page.addInitScript(()=>localStorage.setItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1',JSON.stringify({projectName:'Persistent deadline draft',intensity:64})));
   await page.clock.install();
-  await page.route('**/api/account', route=>route.fulfill({json:{step:'signed-in',remainingMs:60_000}}));
+  await page.route('**/api/account', route=>route.fulfill({json:{step:'signed-in',remainingMs:60_000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}}));
   await page.goto('/studio');
   await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','', {timeout:15_000});
   const before={projectName:'Persistent deadline draft',intensity:64};
   await page.clock.fastForward(60_001);
   await expect(page.locator('main.studio-shell')).toHaveAttribute('inert','');
   await expect(page.getByRole('dialog',{name:'CabinLighting account'})).toContainText('Sign in again');
-  expect(await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('adigun-cabin-studio:v1')!);return {projectName:state.projectName,intensity:state.intensity};})).toEqual(before);
+  expect(await page.evaluate(()=>{const state=JSON.parse(localStorage.getItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1')!);return {projectName:state.projectName,intensity:state.intensity};})).toEqual(before);
 });
