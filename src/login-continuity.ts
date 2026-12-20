@@ -13,6 +13,6 @@ export function createLoginContinuity(storage:()=>Store=()=>localStorage,denyRes
   select,
   remember(id:string,nonce:string){const current=select(id,nonce);volatile=null;try{storage().setItem(loginMarker(nonce),'1');if(storage().getItem(loginMarker(nonce))!=='1')volatile=current;}catch{volatile=current;}},
   restorable(id:unknown,nonce:unknown){if(!valid(id,nonce)||typeof nonce!=='string'||retired.has(nonce))return false;if(volatile&&identity===volatile&&volatile.id===id&&volatile.nonce===nonce)return true;try{return storage().getItem(loginMarker(nonce))==='1';}catch{return false;}},
-  retire(nonce:unknown){if(typeof nonce!=='string'||!nonce)return;retired.add(nonce);if(identity?.nonce===nonce){identity=null;volatile=null;}try{storage().removeItem(loginMarker(nonce));if(storage().getItem(loginMarker(nonce))===null)return;}catch{/* The configured cookie fence also blocks restoration. */}try{denyRestore();}catch{/* This document still rejects the retired nonce. */}},
+  retire(nonce:unknown){if(typeof nonce!=='string'||!nonce)return;retired.add(nonce);if(identity?.nonce===nonce){identity=null;volatile=null;}try{storage().removeItem(loginMarker(nonce));if(storage().getItem(loginMarker(nonce))===null)return;}catch{/* Try retiring the existing key without allocating a new storage key. */}try{storage().setItem(loginMarker(nonce),'0');if(storage().getItem(loginMarker(nonce))==='0')return;}catch{/* The configured cookie fence also blocks restoration. */}try{denyRestore();}catch{/* This document still rejects the retired nonce. */}},
  };
 }
