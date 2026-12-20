@@ -1,3 +1,4 @@
+import {LocalAudioSources} from './local-audio-sources';
 import {ProjectOpenDialog} from './project-open-dialog';
 import {ProjectSaveDialog} from './project-save-dialog';
 import {validateCabinProject} from './native-project';
@@ -37,7 +38,7 @@ const STORAGE_KEY = 'adigun-cabin-studio:v1';
 const PROJECT_INDEX_KEY = 'adigun-cabin-projects:v1';
 const ACTIVE_PROJECT_KEY = 'adigun-cabin-active-project:v1';
 type SavedState = import('./native-project').CabinProjectState;
-type LocalMoodAudioCue = { readonly objectUrl: string; readonly fileName: string; readonly title: string; readonly rightsReference: string };
+type LocalMoodAudioCue = { readonly fileName: string; readonly title: string; readonly rightsReference: string };
 type LocalMoodAudioDraft = { file: File | null; title: string; rightsReference: string };
 const MAX_LOCAL_MOOD_AUDIO_BYTES = 25 * 1024 * 1024;
 const copy = <T,>(value: T): T => structuredClone(value);
@@ -719,7 +720,7 @@ function Studio({ blocked, onAccount,workspace,visual,onVisual,checkingIdentity,
   const moodAudioFileRef = useRef<HTMLInputElement>(null);
   const localMoodAudioRef = useRef<HTMLAudioElement | null>(null);
   const localVoiceAudioRef = useRef<HTMLAudioElement | null>(null);
-  const localAudioObjectUrls = useRef(new Set<string>());
+  const localAudioSources = useRef(new LocalAudioSources());
   const audioLoadTicket = useRef(0);
   const stageRef = useRef<HTMLDivElement>(null);
   const cabinCaptureRef = useRef<(() => Promise<Blob>) | null>(null);
@@ -771,9 +772,8 @@ function Studio({ blocked, onAccount,workspace,visual,onVisual,checkingIdentity,
     const ticket = ++audioLoadTicket.current;
     void readCabinAudioAsset(currentAudioAssetKey, workspace).then((asset) => {
       if (!workspace.active || !asset || cancelled || ticket !== audioLoadTicket.current) return;
-      const objectUrl = URL.createObjectURL(asset.blob);
-      localAudioObjectUrls.current.add(objectUrl);
-      const cue = { objectUrl, fileName: asset.fileName, title: asset.title, rightsReference: asset.rightsReference };
+      const cue = { fileName: asset.fileName, title: asset.title, rightsReference: asset.rightsReference };
+      localAudioSources.current.register(cue, asset.blob);
       if (asset.role === 'mood' && asset.sceneId) setLocalMoodAudio((current) => ({ ...current, [projectId + ':' + asset.sceneId]: cue }));
       else if (asset.role !== 'mood') setLocalVoiceAudio((current) => ({ ...current, [projectId + ':' + asset.role]: cue }));
     }).catch(() => {
@@ -820,21 +820,19 @@ function Studio({ blocked, onAccount,workspace,visual,onVisual,checkingIdentity,
     catch { if (workspace.active) setNotice(t('audioSaveFailed')); return; }
     if (!workspace.active) return;
     audioLoadTicket.current += 1;
-    const objectUrl = URL.createObjectURL(file);
-    localAudioObjectUrls.current.add(objectUrl);
-    const cue = { objectUrl, fileName: file.name, title: title.trim(), rightsReference: rightsReference.trim() };
+    const cue = { fileName: file.name, title: title.trim(), rightsReference: rightsReference.trim() };
+    localAudioSources.current.register(cue, file);
     if (role === 'mood') {
       const previous = localMoodAudio[moodKey];
-      if (previous) { URL.revokeObjectURL(previous.objectUrl); localAudioObjectUrls.current.delete(previous.objectUrl); }
+      if (previous) { localAudioSources.current.release(previous); }
       setLocalMoodAudio((current) => ({ ...current, [moodKey]: cue }));
       setNotice(t('instrumentalAdded').replace('{name}', () => studioSceneName(locale, sceneAtSave)));
     } else {
       const roleKey = voiceKey;
       const previous = localVoiceAudio[roleKey];
       if (previous) {
-        if (localVoiceAudioRef.current?.src === previous.objectUrl) { localVoiceAudioRef.current.pause(); localVoiceAudioRef.current.removeAttribute('src'); localVoiceAudioRef.current.load(); }
-        URL.revokeObjectURL(previous.objectUrl);
-        localAudioObjectUrls.current.delete(previous.objectUrl);
+        if (localVoiceAudioRef.current && localVoiceAudioRef.current.src === localAudioSources.current.get(previous)) { localVoiceAudioRef.current.pause(); localVoiceAudioRef.current.removeAttribute('src'); localVoiceAudioRef.current.load(); }
+        localAudioSources.current.release(previous);
       }
       setLocalVoiceAudio((current) => ({ ...current, [roleKey]: cue }));
       setNotice(t(role === 'welcome' ? 'welcomeRecordingAdded' : 'tourRecordingAdded'));
@@ -858,12 +856,11 @@ function Studio({ blocked, onAccount,workspace,visual,onVisual,checkingIdentity,
       setNotice(t('audioCueRemoved').replace('{name}', () => sceneName));
     } else {
       const roleKey = voiceKey;
-      if (localVoiceAudioRef.current?.src === cue.objectUrl) { localVoiceAudioRef.current.pause(); localVoiceAudioRef.current.removeAttribute('src'); }
+      if (localVoiceAudioRef.current && localVoiceAudioRef.current.src === localAudioSources.current.get(cue)) { localVoiceAudioRef.current.pause(); localVoiceAudioRef.current.removeAttribute('src'); }
       setLocalVoiceAudio((current) => { const next = { ...current }; delete next[roleKey]; return next; });
       setNotice(t(role === 'welcome' ? 'welcomeRecordingRemoved' : 'tourRecordingRemoved'));
     }
-    URL.revokeObjectURL(cue.objectUrl);
-    localAudioObjectUrls.current.delete(cue.objectUrl);
+    localAudioSources.current.release(cue);
   };  const speakCabinAudio = (kind: 'welcome' | 'tour') => {
     const recordedVoice = localVoiceAudio[projectId + ':' + kind];
     setPlaying(false); moodMusicRef.current?.stop(); localMoodAudioRef.current?.pause();
@@ -872,8 +869,9 @@ function Studio({ blocked, onAccount,workspace,visual,onVisual,checkingIdentity,
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       if (speechTimer.current !== null) { window.clearTimeout(speechTimer.current); speechTimer.current = null; }
       const player = localVoiceAudioRef.current;
-      if (!player) { setNotice(t('recordingPlayerUnavailable')); return; }
-      player.pause(); player.src = recordedVoice.objectUrl; player.currentTime = 0; player.loop = false; player.volume = audioVolume / 100;
+      const source = localAudioSources.current.get(recordedVoice);
+      if (!player || !source) { setNotice(t('recordingPlayerUnavailable')); return; }
+      player.pause(); player.src = source; player.currentTime = 0; player.loop = false; player.volume = audioVolume / 100;
       void player.play().then(() => setNotice(t(kind === 'welcome' ? 'welcomeRecordingStarted' : 'tourRecordingStarted')))
         .catch(() => setNotice(t('recordingPlaybackFailed')));
       return;
@@ -928,14 +926,15 @@ function Studio({ blocked, onAccount,workspace,visual,onVisual,checkingIdentity,
     const element = localMoodAudioRef.current;
     if (!element) return;
     element.volume = audioVolume / 100;
-    if (!currentMoodAudio) {
+    const source = currentMoodAudio && localAudioSources.current.get(currentMoodAudio);
+    if (!source) {
       element.pause();
       element.removeAttribute('src');
       element.load();
       return;
     }
-    if (element.src !== currentMoodAudio.objectUrl) {
-      element.src = currentMoodAudio.objectUrl;
+    if (element.src !== source) {
+      element.src = source;
       element.loop = true;
       element.load();
     }
@@ -962,8 +961,7 @@ function Studio({ blocked, onAccount,workspace,visual,onVisual,checkingIdentity,
     moodMusicRef.current?.stop();
     localMoodAudioRef.current?.pause();
     localVoiceAudioRef.current?.pause();
-    for (const objectUrl of localAudioObjectUrls.current) URL.revokeObjectURL(objectUrl);
-    localAudioObjectUrls.current.clear();
+    localAudioSources.current.clear();
     void audioContext.current?.close();
   }, []);
   useEffect(() => {
