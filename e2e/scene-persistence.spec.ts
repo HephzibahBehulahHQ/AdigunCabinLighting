@@ -1,10 +1,12 @@
 import { Buffer } from 'node:buffer';
-import { expect, authenticatedTest as test, saveBrowserProject } from './account-fixture';
+import { expect, authenticatedTest as test, saveBrowserProject, signInStudio, useStandardRendering } from './account-fixture';
 import { PRESETS } from '../src/scene-engine';
 
 test('complete versioned scene survives local project save and reload', async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto('/studio');
+  await signInStudio(page);
+  await useStandardRendering(page);
 
   const source = structuredClone(PRESETS[0]);
   source.id = 'scene-persistence-roundtrip';

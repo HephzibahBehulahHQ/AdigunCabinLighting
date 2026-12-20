@@ -20,7 +20,7 @@ async function completeNativeSignIn(page: import('@playwright/test').Page) {
 test('registered Studio entry restores the server session without starting a landing trial', async ({page}) => {
   test.setTimeout(90_000);
   let requests = 0;
-  await page.route('**/api/account', async route => {const body=route.request().postDataJSON();if(body.step==='workspace'){await route.fulfill({json:{step:'workspace',data:body.payload.operation==='profile-read'?{displayName:'',avatar:''}:[]}});return;} requests++; await route.fulfill({json:{step:'signed-in',remainingMs:3_600_000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}}); });
+  await page.route('**/api/account', async route => {const body=route.request().postDataJSON();if(body.step==='capabilities'){await route.fulfill({json:{privateWorkspaceEnabled:false}});return;} if(body.step==='workspace'){await route.fulfill({json:{step:'workspace',data:body.payload.operation==='profile-read'?{displayName:'',avatar:''}:[]}});return;} expect(['guest','session']).toContain(body.step); requests++; await route.fulfill({json:{step:'signed-in',remainingMs:3_600_000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}}); });
   await page.goto('/');
   await expect(page.getByRole('heading',{name:'AdigunCabinLighting',exact:true})).toBeVisible();
   expect(requests).toBe(0);
