@@ -1,3 +1,4 @@
+import {readPendingAccountPrompt,savePendingAccountPrompt,clearPendingAccountPrompt} from './pending-account-prompt';
 import {privateWorkspaceEnabled,subscribePrivateWorkspace,setPrivateWorkspaceEnabled} from './private-workspace';
 import {PrivateAccountPanel} from './private-account-panel';
 import {activateVerifiedWorkspace,retireVerifiedWorkspace,currentWorkspaceScope,subscribeWorkspaceScope,consentToCurrentGuest,consentForVerifiedAttempt,type GuestAdoptionConsent} from './workspace-storage';
@@ -8,7 +9,6 @@ import { readAppLocale } from './studio-localization';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 
 type Mode = 'sign-in' | 'register' | 'reset-password';
-let resumableChallenge:{email:string;mode:Mode;challengeId:string;expiresAt:number}|null=null;
 type Guest = 'checking' | 'active' | 'expired' | 'unavailable';
 type ServerUser = {id:string;is_anonymous:false;email?:string};
 type Reply = { step: string; error?: string; remainingMs?: number;challengeId?:string; user?:ServerUser;privateWorkspaceEnabled?:boolean };
@@ -93,7 +93,7 @@ export function useStudioAccess() {
     if(!identity || typeof identity.id!=="string" || !identity.id || identity.id.length>200 || identity.is_anonymous!==false)throw new Error("Unverified account identity");
     if (typeof remainingMs !== 'number' || !Number.isInteger(remainingMs) || remainingMs <= 0 || remainingMs > 12 * 60 * 60_000) throw new Error('Invalid account session deadline');
     if(freshVerifiedSignIn)markLogout(false);
-    cancelSessionCheck();resumableChallenge=null;
+    cancelSessionCheck();clearPendingAccountPrompt();
     const changed=currentWorkspaceScope().owner!==identity.id;
     activateVerifiedWorkspace(identity.id,consent);
     if(changed&&freshVerifiedSignIn)channel.current?.postMessage({type:"identity-changed"});
@@ -142,16 +142,16 @@ export function useStudioAccess() {
     return () => { window.clearTimeout(timer); effectCheck?.abort();if(activeCheck.current===effectCheck)activeCheck.current=null; window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
   }, [sessionDeadline, acceptSession,startIdentityMask,finishIdentityMask]);
   useEffect(()=>{
-    const clear=()=>{cancelSessionCheck();resumableChallenge=null;deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null,null,Boolean(currentWorkspaceScope().owner));setGuest('checking');return startIdentityMask();};
-    const restore=async()=>{const mask=clear();const started=revision.current;if(logoutDenied()){setGuest('expired');finishIdentityMask(mask);return;}const controller=new AbortController();activeCheck.current=controller;let accepted=false;try{const reply=await request({step:'session'},controller.signal);if(started!==revision.current)return;if(reply.step==='signed-in'){acceptSession(reply.remainingMs,reply.user);accepted=true;}else{setGuest('expired');setSessionEnded(true);}}catch{if(started===revision.current)setGuest('unavailable');}finally{if(accepted||started===revision.current)finishIdentityMask(mask);}};
-    const peer=()=>{void restore();};const show=(event:PageTransitionEvent)=>{if(event.persisted)void restore();};
-    channel.current?.addEventListener('message',peer);window.addEventListener('pagehide',clear);window.addEventListener('pageshow',show);
-    return()=>{channel.current?.removeEventListener('message',peer);window.removeEventListener('pagehide',clear);window.removeEventListener('pageshow',show);};
+    const clear=(preservePrompt=false)=>{cancelSessionCheck();if(!preservePrompt)clearPendingAccountPrompt();deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null,null,Boolean(currentWorkspaceScope().owner));setGuest('checking');return startIdentityMask();};
+    const restore=async(preservePrompt=false)=>{const mask=clear(preservePrompt);const started=revision.current;if(logoutDenied()){setGuest('expired');finishIdentityMask(mask);return;}const controller=new AbortController();activeCheck.current=controller;let accepted=false;try{const reply=await request({step:'session'},controller.signal);if(started!==revision.current)return;if(reply.step==='signed-in'){acceptSession(reply.remainingMs,reply.user);accepted=true;}else{setGuest('expired');setSessionEnded(true);}}catch{if(started===revision.current)setGuest('unavailable');}finally{if(accepted||started===revision.current)finishIdentityMask(mask);}};
+    const peer=()=>{void restore();};const hide=()=>{clear(true);};const show=(event:PageTransitionEvent)=>{if(event.persisted)void restore(true);};
+    channel.current?.addEventListener('message',peer);window.addEventListener('pagehide',hide);window.addEventListener('pageshow',show);
+    return()=>{channel.current?.removeEventListener('message',peer);window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',show);};
   },[acceptSession,cancelSessionCheck,startIdentityMask,finishIdentityMask]);
   return {
     workspace,privateEnabled,guest, signedIn, sessionEnded, checkingIdentity,acceptSession, cancelSessionCheck,
     signOut: async () => {
-      cancelSessionCheck();markLogout(true);deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null);finishIdentityMask(maskVersion.current);setSessionEnded(true);setGuest("expired");channel.current?.postMessage({type:"identity-changed"});
+      cancelSessionCheck();clearPendingAccountPrompt();markLogout(true);deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null);finishIdentityMask(maskVersion.current);setSessionEnded(true);setGuest("expired");channel.current?.postMessage({type:"identity-changed"});
       const result = await request({ step: 'sign-out' });
       if (result.step !== 'signed-out') throw new Error('Could not sign out.');
       // Identity was cleared before the request. A late logout response must not clear a newer sign-in.
@@ -166,19 +166,19 @@ export function CabinAccount({
   const text = cabinAccountCopy(readAppLocale());
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
-  const resume=resumableChallenge&&resumableChallenge.expiresAt>Date.now()?resumableChallenge:null;
+  const resume=readPendingAccountPrompt();
   const [mode, setMode] = useState<Mode>(resume?.mode??'sign-in');
-  const [email, setEmail] = useState(resume?.email??'');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [waiting, setWaiting] = useState(!!resume);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [adoptGuest,setAdoptGuest]=useState(false);
-  const attempt=useRef<{controller:AbortController;consent:GuestAdoptionConsent|null;challengeId:string|null;email:string}|null>(resume?{controller:new AbortController(),consent:null,challengeId:resume.challengeId,email:resume.email}:null);
+  const attempt=useRef<{controller:AbortController;consent:GuestAdoptionConsent|null;challengeId:string|null;email:string}|null>(resume?{controller:new AbortController(),consent:null,challengeId:resume.challengeId,email:''}:null);
   useEffect(()=>()=>{attempt.current?.controller.abort();if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current=null;},[]);
-  const resetAttempt=()=>{attempt.current?.controller.abort();if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current=null;resumableChallenge=null;setAdoptGuest(false);};
-  useEffect(()=>{const cancel=()=>{attempt.current?.controller.abort();if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current=null;resumableChallenge=null;setWaiting(false);setBusy(false);setCode('');setPassword('');};const peer=typeof BroadcastChannel==='function'?new BroadcastChannel('adiguncabinlighting-identity-v2'):null;peer?.addEventListener('message',cancel);window.addEventListener('pagehide',cancel);return()=>{peer?.close();window.removeEventListener('pagehide',cancel);};},[]);
+  const resetAttempt=()=>{attempt.current?.controller.abort();if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current=null;clearPendingAccountPrompt();setAdoptGuest(false);};
+  useEffect(()=>{const cancel=(preservePrompt=false)=>{attempt.current?.controller.abort();if(attempt.current?.consent)attempt.current.consent.used=true;attempt.current=null;if(!preservePrompt)clearPendingAccountPrompt();const pending=preservePrompt?readPendingAccountPrompt():null;if(pending)attempt.current={controller:new AbortController(),consent:null,challengeId:pending.challengeId,email:''};setWaiting(!!pending);setBusy(false);setCode('');setPassword('');};const peer=typeof BroadcastChannel==='function'?new BroadcastChannel('adiguncabinlighting-identity-v2'):null;const peerCancel=()=>cancel();const hide=()=>cancel(true);peer?.addEventListener('message',peerCancel);window.addEventListener('pagehide',hide);return()=>{peer?.close();window.removeEventListener('pagehide',hide);};},[]);
   const downloadGuest=()=>{try{const snapshot=access.workspace.snapshot as {projectId:string;state:CabinProjectState}|null;if(!snapshot)return;const file=cabinProject(snapshot.projectId,snapshot.state);const url=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download=(file.state.projectName||'CabinLighting').replace(/[<>:"/\\|?*]/g,'-')+'.adigun-cabin.json';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{setMessage(text.failed);}};
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -195,7 +195,7 @@ export function CabinAccount({
         if(attempt.current!==started||started.controller.signal.aborted)return;
         if (result.step !== 'verify'||typeof result.challengeId!=='string'||!result.challengeId) throw new Error(text.requestFailed);
         started.challengeId=result.challengeId;
-        resumableChallenge={email,mode:action,challengeId:result.challengeId,expiresAt:Date.now()+10*60_000};
+        savePendingAccountPrompt({mode:action,challengeId:result.challengeId,expiresAt:Date.now()+10*60_000});
         setWaiting(true);
         setMessage(text.sent);
         return;

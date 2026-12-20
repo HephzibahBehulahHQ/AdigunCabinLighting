@@ -64,3 +64,41 @@ test('Studio locks when guest time expires and requires a fresh sign-in code', a
   await expect(account).toBeHidden();
   await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert', '');
 });
+
+test('pending email-code prompt survives close and refresh without another email request',async({page})=>{
+ test.setTimeout(90000);let begins=0;
+ await page.route('**/api/account',async route=>{
+  const body=route.request().postDataJSON();
+  if(body.step==='capabilities')return route.fulfill({json:{privateWorkspaceEnabled:false}});
+  if(body.step==='guest')return route.fulfill({json:{step:'guest',remainingMs:240000}});
+  if(body.step==='session')return route.fulfill({json:{step:'signed-out'}});
+  if(body.step==='begin'){begins++;return route.fulfill({json:{step:'verify',challengeId:'synthetic-refresh-challenge'}});}
+  if(body.step==='verify'){expect(body.challengeId).toBe('synthetic-refresh-challenge');return route.fulfill({json:{step:'signed-in',remainingMs:3600000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}});}
+  return route.fulfill({status:400,json:{error:'unsupported-synthetic-request'}});
+ });
+ await page.goto('/studio');
+ await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','',{timeout:15000});
+ await page.getByRole('button',{name:'2D',exact:true}).click();
+ await page.getByRole('button',{name:'CabinLighting account',exact:true}).click();
+ const account=page.getByRole('dialog',{name:'CabinLighting account'});
+ await account.getByLabel('Email',{exact:true}).fill('prompt-test@example.invalid');
+ await account.getByLabel('Password',{exact:true}).fill('synthetic-password-only');
+ await account.getByRole('button',{name:'Sign in',exact:true}).click();
+ await expect(account.getByLabel('Email code')).toBeVisible();
+ await account.getByRole('button',{name:'Close',exact:true}).click();
+ await page.getByRole('button',{name:'CabinLighting account',exact:true}).click();
+ await expect(account.getByLabel('Email code')).toBeVisible();
+ await page.reload();
+ await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','',{timeout:15000});
+ await page.getByRole('button',{name:'2D',exact:true}).click();
+ await page.getByRole('button',{name:'CabinLighting account',exact:true}).click();
+ await expect(account.getByLabel('Email code')).toHaveValue('');
+ expect(begins).toBe(1);
+ await page.evaluate(()=>{window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));});
+ await expect(account.getByLabel('Email code')).toBeVisible();
+ await account.getByLabel('Email code').fill('123456');
+ await account.getByRole('button',{name:'Verify code',exact:true}).click();
+ await expect(account).toBeHidden();
+ expect(begins).toBe(1);
+ expect(await page.evaluate(()=>sessionStorage.getItem('adiguncabinlighting/pending-account-prompt-v1'))).toBeNull();
+});
