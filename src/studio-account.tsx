@@ -1,3 +1,4 @@
+import {createLoginContinuity,loginMarker} from './login-continuity';
 import {privateWorkspaceEnabled,subscribePrivateWorkspace,setPrivateWorkspaceEnabled} from './private-workspace';
 import {PrivateAccountPanel} from './private-account-panel';
 import {activateVerifiedWorkspace,retireVerifiedWorkspace,currentWorkspaceScope,subscribeWorkspaceScope,consentToCurrentGuest,consentForVerifiedAttempt,type GuestAdoptionConsent} from './workspace-storage';
@@ -11,8 +12,9 @@ type Mode = 'sign-in' | 'register' | 'reset-password';
 let resumableChallenge:{email:string;mode:Mode;challengeId:string;expiresAt:number}|null=null;
 type Guest = 'checking' | 'active' | 'expired' | 'unavailable';
 type ServerUser = {id:string;is_anonymous:false;email?:string};
-type Reply = { step: string; error?: string; remainingMs?: number;challengeId?:string; user?:ServerUser;privateWorkspaceEnabled?:boolean };
+type Reply = { step: string; error?: string; remainingMs?: number;challengeId?:string; user?:ServerUser;loginNonce?:string;privateWorkspaceEnabled?:boolean };
 const logoutCookie="__Host-adiguncabinlighting-local-logout";
+const loginContinuity=createLoginContinuity();
 let localLogout=false;
 function logoutDenied(){if(localLogout)return true;try{return document.cookie.split(";").some(value=>value.trim()===logoutCookie+"=1");}catch{return true;}}
 function markLogout(denied:boolean){localLogout=denied;try{document.cookie=logoutCookie+"="+(denied?"1":"")+"; Path=/; Secure; SameSite=Strict; Max-Age="+(denied?31536000:0);}catch{/* in-memory denial remains active */}}
@@ -61,7 +63,7 @@ function requestGuest() {
 
 export function useStudioAccess() {
   // A fresh Studio mount is unverified until the server restores its actual owner.
-  useState(retireVerifiedWorkspace);
+  useState(()=>{loginContinuity.clear();return retireVerifiedWorkspace();});
   const workspace=useSyncExternalStore(subscribeWorkspaceScope,currentWorkspaceScope,currentWorkspaceScope);
   const privateEnabled=useSyncExternalStore(subscribePrivateWorkspace,privateWorkspaceEnabled,()=>false);
   useEffect(()=>{const controller=new AbortController();setPrivateWorkspaceEnabled(false);void request({step:"capabilities"},controller.signal).then(result=>{if(!controller.signal.aborted)setPrivateWorkspaceEnabled(result.privateWorkspaceEnabled===true);}).catch(()=>{if(!controller.signal.aborted)setPrivateWorkspaceEnabled(false);});return()=>{controller.abort();setPrivateWorkspaceEnabled(false);};},[]);
@@ -88,15 +90,19 @@ export function useStudioAccess() {
     }
   }, [finishIdentityMask]);
   const signedIn = sessionDeadline > 0;
-  const acceptSession = useCallback((remainingMs: unknown,user:unknown,consent:GuestAdoptionConsent|null=null,freshVerifiedSignIn=false) => {
+  const acceptSession = useCallback((remainingMs: unknown,user:unknown,consent:GuestAdoptionConsent|null=null,freshVerifiedSignIn=false,loginNonce:unknown=null) => {
     const identity=user as Partial<ServerUser>|undefined;
     if(!identity || typeof identity.id!=="string" || !identity.id || identity.id.length>200 || identity.is_anonymous!==false)throw new Error("Unverified account identity");
     if (typeof remainingMs !== 'number' || !Number.isInteger(remainingMs) || remainingMs <= 0 || remainingMs > 12 * 60 * 60_000) throw new Error('Invalid account session deadline');
+    if(typeof loginNonce!=='string'||!loginNonce||loginNonce.length>200)throw Error('Unverified login continuity');
+    if(!freshVerifiedSignIn&&(logoutDenied()||!loginContinuity.restorable(identity.id,loginNonce)))throw Error('Sign in again to restore this login.');
     if(freshVerifiedSignIn)markLogout(false);
+    loginContinuity.select(identity.id,loginNonce);
+    if(freshVerifiedSignIn)loginContinuity.remember(identity.id,loginNonce);
     cancelSessionCheck();resumableChallenge=null;
     const changed=currentWorkspaceScope().owner!==identity.id;
-    activateVerifiedWorkspace(identity.id,consent);
-    if(changed&&freshVerifiedSignIn)channel.current?.postMessage({type:"identity-changed"});
+    activateVerifiedWorkspace(identity.id,consent,false,loginNonce);
+    if(changed&&freshVerifiedSignIn)channel.current?.postMessage({type:"identity-changed",userId:identity.id,loginNonce});
     setSessionEnded(false);
     deadlineRef.current = Date.now() + remainingMs;
     setSessionDeadline(deadlineRef.current);
@@ -105,9 +111,9 @@ export function useStudioAccess() {
     let active = true;
     let timer: number | undefined;
     const startedRevision = revision.current;
-    void requestGuest().then(({ step, remainingMs,user }) => {
+    void requestGuest().then(({ step, remainingMs,user,loginNonce }) => {
       if (!active || startedRevision !== revision.current) return;
-      if (step === 'signed-in') { if(logoutDenied()){activateVerifiedWorkspace(null);setGuest('expired');return;}acceptSession(remainingMs,user); setGuest('expired'); return; }
+      if (step === 'signed-in') { if(logoutDenied()||!loginContinuity.restorable(user?.id,loginNonce)){loginContinuity.clear();retireVerifiedWorkspace();setSessionEnded(true);setGuest('expired');return;}acceptSession(remainingMs,user,null,false,loginNonce); setGuest('expired'); return; }
       if (step === 'signed-out') { retireVerifiedWorkspace();setSessionEnded(true); setGuest('expired'); return; }
       if (step !== 'guest' || typeof remainingMs !== 'number' || !Number.isInteger(remainingMs) || remainingMs < 0 || remainingMs > 240000) throw new Error('Invalid guest deadline');
       retireVerifiedWorkspace();setGuest(remainingMs > 0 ? 'active' : 'expired');
@@ -131,7 +137,7 @@ export function useStudioAccess() {
         activeCheck.current = controller;effectCheck=controller;
         const result = await request({ step: 'session' }, controller.signal);
         if (startedRevision !== revision.current) return;
-        if (result.step === 'signed-in') acceptSession(result.remainingMs,result.user);
+        if (result.step === 'signed-in'&&loginContinuity.restorable(result.user?.id,result.loginNonce)) acceptSession(result.remainingMs,result.user,null,false,result.loginNonce);
         else { revision.current++; deadlineRef.current = 0; setSessionDeadline(0);activateVerifiedWorkspace(null); setSessionEnded(true); setGuest('expired'); }
       } catch {
         if (startedRevision === revision.current) { revision.current++; deadlineRef.current = 0; setSessionDeadline(0);activateVerifiedWorkspace(null); setSessionEnded(true); setGuest('unavailable'); }
@@ -142,17 +148,19 @@ export function useStudioAccess() {
     return () => { window.clearTimeout(timer); effectCheck?.abort();if(activeCheck.current===effectCheck)activeCheck.current=null; window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
   }, [sessionDeadline, acceptSession,startIdentityMask,finishIdentityMask]);
   useEffect(()=>{
-    const clear=()=>{cancelSessionCheck();resumableChallenge=null;deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null,null,Boolean(currentWorkspaceScope().owner));setGuest('checking');return startIdentityMask();};
-    const restore=async()=>{const mask=clear();const started=revision.current;if(logoutDenied()){setGuest('expired');finishIdentityMask(mask);return;}const controller=new AbortController();activeCheck.current=controller;let accepted=false;try{const reply=await request({step:'session'},controller.signal);if(started!==revision.current)return;if(reply.step==='signed-in'){acceptSession(reply.remainingMs,reply.user);accepted=true;}else{setGuest('expired');setSessionEnded(true);}}catch{if(started===revision.current)setGuest('unavailable');}finally{if(accepted||started===revision.current)finishIdentityMask(mask);}};
-    const peer=()=>{void restore();};const show=(event:PageTransitionEvent)=>{if(event.persisted)void restore();};
-    channel.current?.addEventListener('message',peer);window.addEventListener('pagehide',clear);window.addEventListener('pageshow',show);
-    return()=>{channel.current?.removeEventListener('message',peer);window.removeEventListener('pagehide',clear);window.removeEventListener('pageshow',show);};
+    const clear=()=>{cancelSessionCheck();loginContinuity.clear();resumableChallenge=null;deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null,null,Boolean(currentWorkspaceScope().owner));setGuest('checking');return startIdentityMask();};
+    const restore=async()=>{const mask=clear();const started=revision.current;if(logoutDenied()){setGuest('expired');finishIdentityMask(mask);return;}const controller=new AbortController();activeCheck.current=controller;let accepted=false;try{const reply=await request({step:'session'},controller.signal);if(started!==revision.current)return;if(reply.step==='signed-in'&&loginContinuity.restorable(reply.user?.id,reply.loginNonce)){acceptSession(reply.remainingMs,reply.user,null,false,reply.loginNonce);accepted=true;}else{setGuest('expired');setSessionEnded(true);}}catch{if(started===revision.current)setGuest('unavailable');}finally{if(accepted||started===revision.current)finishIdentityMask(mask);}};
+    const peer=(event:MessageEvent)=>{const data=event.data;if(data?.type==='signed-out'&&typeof data.loginNonce==='string'){loginContinuity.retire(data.loginNonce);if(currentWorkspaceScope().loginNonce&&currentWorkspaceScope().loginNonce!==data.loginNonce)return;}else if(loginContinuity.retired(data?.loginNonce))return;else if(loginContinuity.restorable(data?.userId,data?.loginNonce))markLogout(false);void restore();};
+    const storage=(event:StorageEvent)=>{const nonce=currentWorkspaceScope().loginNonce;if(nonce&&(event.key===null||(event.key===loginMarker(nonce)&&event.newValue!=='1'))){loginContinuity.retire(nonce);const mask=clear();setGuest('expired');setSessionEnded(true);finishIdentityMask(mask);}};
+    const show=(event:PageTransitionEvent)=>{if(event.persisted)void restore();};
+    channel.current?.addEventListener('message',peer);window.addEventListener('pagehide',clear);window.addEventListener('pageshow',show);window.addEventListener('storage',storage);
+    return()=>{channel.current?.removeEventListener('message',peer);window.removeEventListener('pagehide',clear);window.removeEventListener('pageshow',show);window.removeEventListener('storage',storage);};
   },[acceptSession,cancelSessionCheck,startIdentityMask,finishIdentityMask]);
   return {
     workspace,privateEnabled,guest, signedIn, sessionEnded, checkingIdentity,acceptSession, cancelSessionCheck,
     signOut: async () => {
-      cancelSessionCheck();markLogout(true);deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null);finishIdentityMask(maskVersion.current);setSessionEnded(true);setGuest("expired");channel.current?.postMessage({type:"identity-changed"});
-      const result = await request({ step: 'sign-out' });
+      const actor=currentWorkspaceScope();const nonce=actor.loginNonce;loginContinuity.retire(nonce);cancelSessionCheck();markLogout(true);deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null);finishIdentityMask(maskVersion.current);setSessionEnded(true);setGuest("expired");channel.current?.postMessage({type:"signed-out",loginNonce:nonce});
+      const result = await request({ step: 'sign-out',expectedUserId:actor.owner,expectedLoginNonce:nonce });
       if (result.step !== 'signed-out') throw new Error('Could not sign out.');
       // Identity was cleared before the request. A late logout response must not clear a newer sign-in.
     }, locked: !signedIn && guest !== 'active',
@@ -204,7 +212,7 @@ export function CabinAccount({
       const result = await request({ step: 'verify', code,challengeId:started.challengeId },started.controller.signal);
       if(attempt.current!==started||started.controller.signal.aborted)return;
       if (result.step === 'signed-in') {
-        access.acceptSession(result.remainingMs,result.user,consentForVerifiedAttempt(started.consent,started.challengeId,started.email,result.challengeId,result.user?.email),true);
+        access.acceptSession(result.remainingMs,result.user,consentForVerifiedAttempt(started.consent,started.challengeId,started.email,result.challengeId,result.user?.email),true,result.loginNonce);
         resetAttempt();close();
       } else if (result.step === 'registered') {
         setMessage(text.registered);
