@@ -1,4 +1,4 @@
-import { expect, test, useStandardRendering } from './account-fixture';
+import { expect, authenticatedTest as test, saveBrowserProject, useStandardRendering } from './account-fixture';
 import { mkdir } from 'node:fs/promises';
 import { makeDefaultZones, PRESETS } from '../src/scene-engine';
 
@@ -6,8 +6,8 @@ test('GLB locator fixtures remain cabin-specific, individually selectable, and i
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.addInitScript((state) => {
-    localStorage.setItem('adigun-cabin-studio:v1', JSON.stringify(state));
-    localStorage.removeItem('adigun-cabin-active-project:v1');
+    localStorage.setItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1', JSON.stringify(state));
+    localStorage.removeItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-active-project:v1');
   }, {
     zones: makeDefaultZones(), scenes: PRESETS, intensity: 72, activeSceneId: 'aurora', selectedZoneId: 'ceiling',
     projectName: 'Cabin 01', aircraftMeshId: 'gulfstream-g650er',
@@ -61,10 +61,10 @@ test('GLB locator fixtures remain cabin-specific, individually selectable, and i
   await expect(page.getByRole('spinbutton', { name: 'R percent' })).toHaveValue('100');
   await page.locator('#zone-picker').selectOption(secondId!);
   await expect(page.getByRole('spinbutton', { name: 'B percent' })).toHaveValue('100');
-  await page.getByRole('button', { name: 'Save project' }).click();
+  await saveBrowserProject(page);
 
   await expect.poll(async () => page.evaluate(({ a, b }) => {
-    const saved = JSON.parse(localStorage.getItem('adigun-cabin-studio:v1') ?? '{}');
+    const saved = JSON.parse(localStorage.getItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1') ?? '{}');
     return [saved.zones.find((zone: { id: string }) => zone.id === a)?.rgbw, saved.zones.find((zone: { id: string }) => zone.id === b)?.rgbw];
   }, { a: leftId, b: secondId! })).toEqual([
     expect.objectContaining({ r: 100 }),

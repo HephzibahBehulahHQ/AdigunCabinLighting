@@ -1,0 +1,48 @@
+name: Account validation (no publication)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: account-validation-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  native-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - name: Validate canonical record structure without authorizing publication
+        run: node scripts/product-release-gate.mjs --report
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Verify unchanged production protections
+        run: node --test scripts/production-release-guard.test.mjs
+      - run: node --test cloudflare/account.test.mjs
+      - run: npm run build
+      - run: node scripts/check-static-release.mjs dist
+      - run: node --test scripts/check-static-release.test.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: node scripts/verify-aircraft-scenes.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: account-validation-diagnostics
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 1

@@ -1,4 +1,4 @@
-import { expect, test, useStandardRendering } from './account-fixture';
+import { expect, authenticatedTest as test, saveBrowserProject, useStandardRendering } from './account-fixture';
 import AxeBuilder from '@axe-core/playwright';
 import { Buffer } from 'node:buffer';
 import { mkdir } from 'node:fs/promises';
@@ -59,6 +59,7 @@ test('selected landing language carries into core Studio panels without adding c
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/studio');
+  await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','', {timeout:15_000});
   const fixedPanels = ['.studio-topbar', '.studio-rail', '#cabin-view', '#timeline', '#scene-library', '#zone-inspector'];
   const englishBoxes = await Promise.all(fixedPanels.map((selector) => page.locator(selector).boundingBox()));
 
@@ -250,16 +251,16 @@ test('scenario package import creates a separate browser-local project and prese
   });
   await expect(input).toHaveValue('');
   await expect.poll(async () => page.evaluate(() => {
-    const id = localStorage.getItem('adigun-cabin-active-project:v1') ?? '';
-    return JSON.parse(localStorage.getItem(`adigun-cabin-studio:v1:${id}`) ?? '{}').projectName;
+    const id = localStorage.getItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-active-project:v1') ?? '';
+    return JSON.parse(localStorage.getItem(`adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1:${id}`) ?? '{}').projectName;
   }), { timeout: 10_000 }).toBe(scenario.projectName);
   await expect(page.getByRole('button', { name: /Boarding/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Sleep/ })).toBeVisible();
 
   const imported = await page.evaluate(() => {
-    const id = localStorage.getItem('adigun-cabin-active-project:v1') ?? '';
-    const index = JSON.parse(localStorage.getItem('adigun-cabin-projects:v1') ?? '[]');
-    const state = JSON.parse(localStorage.getItem(`adigun-cabin-studio:v1:${id}`) ?? '{}');
+    const id = localStorage.getItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-active-project:v1') ?? '';
+    const index = JSON.parse(localStorage.getItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-projects:v1') ?? '[]');
+    const state = JSON.parse(localStorage.getItem(`adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1:${id}`) ?? '{}');
     return { id, index, state };
   });
   expect(imported.id).not.toBe('default');
@@ -397,18 +398,15 @@ test('new cabin zones, scenes, and browser-local projects are usable', async ({ 
   page.once('dialog', (dialog) => void dialog.accept('Test scene'));
   await page.getByRole('button', { name: 'Create new scene' }).click();
   await expect(page.getByRole('button', { name: /Test scene/ })).toBeVisible();
-  page.once('dialog', (dialog) => void dialog.accept('Project Test'));
+  page.on('dialog', (dialog) => void dialog.accept(dialog.type()==='prompt'?'Project Test':undefined));
   await page.getByRole('button', { name: 'Create new project' }).click();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('adigun-cabin-projects:v1') ?? '[]').some((project: { name: string }) => project.name === 'Project Test'))).toBe(true);
+  await saveBrowserProject(page,'Project Test');
   await page.waitForTimeout(350);
-  page.once('dialog', (dialog) => {
-    const index = dialog.message().split('\n').findIndex((line) => line.includes('Project Test'));
-    void dialog.accept(String(index));
-  });
-  await page.getByRole('button', { name: 'Open project' }).click();
+  await page.getByRole('button', { name: 'Open project',exact:true }).click();
+  await page.getByRole('dialog',{name:'Open project'}).getByRole('button',{name:'Project Test',exact:true}).click();
   await expect.poll(() => page.evaluate(() => {
-    const id = localStorage.getItem('adigun-cabin-active-project:v1');
-    return id ? JSON.parse(localStorage.getItem(`adigun-cabin-studio:v1:${id}`) ?? '{}').projectName : '';
+    const id = localStorage.getItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-active-project:v1');
+    return id ? JSON.parse(localStorage.getItem(`adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1:${id}`) ?? '{}').projectName : '';
   })).toBe('Project Test');
   await page.getByRole('button', { name: '3D', exact: true }).click();
   await page.getByRole('button', { name: 'More studio actions' }).click();
@@ -633,6 +631,7 @@ test('airline cabin meshes load in the locked Studio and respond to controls', a
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/studio');
+  await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','', {timeout:15_000});
   const fixedPanels = ['.studio-topbar', '.studio-rail', '#cabin-view', '#timeline', '#scene-library', '#zone-inspector'];
   const before = await Promise.all(fixedPanels.map((selector) => page.locator(selector).boundingBox()));
 

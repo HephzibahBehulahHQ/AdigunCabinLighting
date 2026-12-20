@@ -1,4 +1,4 @@
-import { expect, signInStudio, test, useStandardRendering } from './account-fixture';
+import { expect, signInStudio, authenticatedTest as test, useStandardRendering } from './account-fixture';
 import { mkdir } from 'node:fs/promises';
 import { makeDefaultZones, PRESETS } from '../src/scene-engine';
 
@@ -15,7 +15,7 @@ const fixtureGroups = [
 test('QantasLink forward galley spotlights render as a separate group', async ({ page }) => {
   // CI trace: software WebGL used 61s per scene change, exceeding 180s total.
   test.setTimeout(300_000);
-  await page.addInitScript((zones) => localStorage.setItem('adigun-cabin-studio:v1', JSON.stringify({
+  await page.addInitScript((zones) => localStorage.setItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1', JSON.stringify({
     zones, intensity: 100, aircraftMeshId: 'qantaslink-a220-300-137', selectedZoneId: 'spotlights',
   })), makeDefaultZones().map((zone) => ({ ...zone, fadeSeconds: 0, rgbw: { r: 0, g: 0, b: 0, w: 0 } })));
   await page.setViewportSize({ width: 1600, height: 1000 });
@@ -53,7 +53,7 @@ test('QantasLink aisle exit signs render independently and remain visible during
     ...zone, fadeSeconds: 0, rgbw: { r: 0, g: 0, b: 0, w: 0 },
   }));
   await page.addInitScript((initialZones) => {
-    localStorage.setItem('adigun-cabin-studio:v1', JSON.stringify({
+    localStorage.setItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1', JSON.stringify({
       zones: initialZones, intensity: 100, aircraftMeshId: 'qantaslink-a220-300-137', selectedZoneId: 'exit',
     }));
   }, zones);
@@ -116,7 +116,7 @@ test('QantasLink aisle exit signs render independently and remain visible during
 
 test('QantasLink business reading lights render from seat-specific panels', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.addInitScript((zones) => localStorage.setItem('adigun-cabin-studio:v1', JSON.stringify({
+  await page.addInitScript((zones) => localStorage.setItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1', JSON.stringify({
     zones, intensity: 100, aircraftMeshId: 'qantaslink-a220-300-137', selectedZoneId: 'reading',
   })), makeDefaultZones().map((zone) => ({ ...zone, fadeSeconds: 0, rgbw: { r: 0, g: 0, b: 0, w: 0 } })));
   await page.setViewportSize({ width: 1600, height: 1000 });
@@ -198,10 +198,10 @@ test('model-tied cabin fixture groups and combined moods render in the existing 
   // Re-seed local browser state between renders. This isolates one RGBW group
   // without driving dozens of per-channel UI events or changing the product UI.
   await page.waitForTimeout(500);
-  const { baseline, storageKey } = await page.evaluate(() => {
-    const projectId = localStorage.getItem('adigun-cabin-active-project:v1') ?? 'default';
-    const storageKey = projectId === 'default' ? 'adigun-cabin-studio:v1' : `adigun-cabin-studio:v1:${projectId}`;
-    return { baseline: JSON.parse(localStorage.getItem(storageKey) ?? '{}'), storageKey };
+  const { baseline, storageKey,projectId } = await page.evaluate(() => {
+    const storageKey='adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/recovery-v1';
+    const saved=JSON.parse(localStorage.getItem(storageKey)??'null');
+    return {baseline:saved.state,projectId:saved.projectId,storageKey};
   });
   const supportedFixtureCount = await page.locator('canvas.cabin-webgl-canvas').evaluate((element) => JSON.parse(element.dataset.supportedZoneIds ?? '[]').filter((id: string) => id.startsWith('fixture:')).length);
   expect(baseline.zones.filter((zone: { id: string }) => zone.id.startsWith('fixture:'))).toHaveLength(supportedFixtureCount);
@@ -216,7 +216,7 @@ test('model-tied cabin fixture groups and combined moods render in the existing 
     const target = isolated.zones.find((zone: { id: string }) => zone.id === zoneId);
     expect(target, `missing fixture group ${zoneId}`).toBeTruthy();
     target.rgbw = { r: values[0], g: values[1], b: values[2], w: values[3] };
-    await page.evaluate(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), { key: storageKey, state: isolated });
+    await page.evaluate(({ key, state,id }) => localStorage.setItem(key, JSON.stringify({projectId:id,state})), { key: storageKey, state: isolated,id:projectId });
     // Keep the bootstrap tab open so its pagehide persistence cannot overwrite the isolated preview state.
     const previewPage = await page.context().newPage();
     await previewPage.setViewportSize({ width: 1600, height: 1000 });
@@ -229,7 +229,7 @@ test('model-tied cabin fixture groups and combined moods render in the existing 
     await previewPage.close();
   }
 
-  await page.evaluate(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), { key: storageKey, state: baseline });
+  await page.evaluate(({ key, state,id }) => localStorage.setItem(key, JSON.stringify({projectId:id,state})), { key: storageKey, state: baseline,id:projectId });
   const previewPage = await page.context().newPage();
   await previewPage.setViewportSize({ width: 1600, height: 1000 });
   await previewPage.goto('/studio');
@@ -289,8 +289,8 @@ test('G650 inspector omits reading and spotlight zones without modeled fixtures'
     projectName: 'Cabin 01', aircraftMeshId: 'gulfstream-g650er',
   };
   await page.addInitScript((saved) => {
-    localStorage.setItem('adigun-cabin-studio:v1', JSON.stringify(saved));
-    localStorage.removeItem('adigun-cabin-active-project:v1');
+    localStorage.setItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1', JSON.stringify(saved));
+    localStorage.removeItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-active-project:v1');
   }, state);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto('/studio');
@@ -316,8 +316,8 @@ test('window daylight uses passive tinted glazing and a separate source', async 
     projectName: 'Cabin 01', aircraftMeshId: 'gulfstream-g650er',
   };
   await page.addInitScript((saved) => {
-    localStorage.setItem('adigun-cabin-studio:v1', JSON.stringify(saved));
-    localStorage.removeItem('adigun-cabin-active-project:v1');
+    localStorage.setItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1', JSON.stringify(saved));
+    localStorage.removeItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-active-project:v1');
   }, state);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto('/studio');

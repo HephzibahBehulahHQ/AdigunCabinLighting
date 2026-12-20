@@ -64,8 +64,9 @@ test('guided landing study downloads a working scenario and opens the same edits
   await page.locator('#zone-picker').selectOption('left_sidewall');
   await expect(page.getByRole('spinbutton', { name: 'R percent' })).toHaveValue('100');
   const storedScene = await page.evaluate(() => {
-    const id = localStorage.getItem('adigun-cabin-active-project:v1');
-    return JSON.parse(localStorage.getItem(`adigun-cabin-studio:v1:${id}`)!).scenes[0];
+    const activeKey=Object.keys(localStorage).find(key=>key.endsWith('/adigun-cabin-active-project:v1'))!;const prefix=activeKey.slice(0,-'adigun-cabin-active-project:v1'.length);
+    const id = localStorage.getItem(activeKey);
+    return JSON.parse(localStorage.getItem(`${prefix}adigun-cabin-studio:v1:${id}`)!).scenes[0];
   });
   expect(storedScene).toEqual(scenario.scenes[0]);
 

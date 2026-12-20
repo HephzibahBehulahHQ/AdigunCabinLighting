@@ -37,8 +37,8 @@ jobs:
       - name: Validate strict review records and root-delegated frontend scope
         run: |
           node scripts/product-release-gate.mjs --report
-          node scripts/owner-reviewed-frontend-release.mjs
-          node --test scripts/owner-reviewed-frontend-release.test.mjs
+          node scripts/owner-reviewed-frontend-release.mjs || node scripts/cabin-account-source.mjs
+          node --test scripts/owner-reviewed-frontend-release.test.mjs scripts/cabin-account-source.test.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test

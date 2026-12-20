@@ -1,5 +1,12 @@
+import {cabinAccountCopy} from './account-copy';
+import {LocalAudioSources} from './local-audio-sources';
+import {ProjectOpenDialog} from './project-open-dialog';
+import {ProjectSaveDialog} from './project-save-dialog';
+import {validateCabinProject} from './native-project';
+import {privateWorkspace,type CloudProject,type PrivateProfile} from './private-workspace';
 import { CinematicEntrance } from './CinematicEntrance';
 import { PREFERENCE_COPY, StudioTools, ThemeToggle, useAppearance, type StudioSearchResult } from './product-preferences';
+import {currentWorkspaceScope,retireVerifiedWorkspace,type WorkspaceScope} from './workspace-storage';
 import { CabinAccount, useStudioAccess } from './studio-account';
 import './studio-account.css';
 import { LANDING_CHALLENGE_COPY } from './landing-challenge-copy';
@@ -31,8 +38,8 @@ const REFERENCE_INSPECTOR_ZONE_IDS: readonly ZoneId[] = ['ceiling', 'windows', '
 const STORAGE_KEY = 'adigun-cabin-studio:v1';
 const PROJECT_INDEX_KEY = 'adigun-cabin-projects:v1';
 const ACTIVE_PROJECT_KEY = 'adigun-cabin-active-project:v1';
-type SavedState = { zones: ZoneState[]; scenes: SceneFile[]; intensity: number; activeSceneId: string; selectedZoneId: ControlZoneId; projectName?: string; cabinConfig?: CabinConfig; aircraftMeshId?: string | null };
-type LocalMoodAudioCue = { readonly objectUrl: string; readonly fileName: string; readonly title: string; readonly rightsReference: string };
+type SavedState = import('./native-project').CabinProjectState;
+type LocalMoodAudioCue = { readonly fileName: string; readonly title: string; readonly rightsReference: string };
 type LocalMoodAudioDraft = { file: File | null; title: string; rightsReference: string };
 const MAX_LOCAL_MOOD_AUDIO_BYTES = 25 * 1024 * 1024;
 const copy = <T,>(value: T): T => structuredClone(value);
@@ -47,9 +54,9 @@ function downloadBlob(blob: Blob, filename: string) {
 const Cabin3D = lazy(() => import('./Cabin3D'));
 const CabinAsset3D = lazy(() => import('./CabinAsset3D'));
 
-function readSaved(projectId = 'default'): Partial<SavedState> {
+function readSaved(projectId = 'default', workspace:WorkspaceScope=currentWorkspaceScope()): Partial<SavedState> {
   try {
-    const source = projectId === 'default' ? localStorage.getItem(STORAGE_KEY) : localStorage.getItem(`${STORAGE_KEY}:${projectId}`);
+    const source = projectId === 'default' ? workspace.read(STORAGE_KEY) : workspace.read(`${STORAGE_KEY}:${projectId}`);
     const parsed = JSON.parse(source ?? '{}') as Partial<SavedState>;
     return parsed && typeof parsed === 'object' ? parsed : {};
   } catch { return {}; }
@@ -70,17 +77,17 @@ function migrateZones(saved?: readonly ZoneState[]): ZoneState[] {
 }
 
 type ProjectEntry = { id: string; name: string; updatedAt: string };
-function readProjectIndex(): ProjectEntry[] {
-  try { const value = JSON.parse(localStorage.getItem(PROJECT_INDEX_KEY) ?? '[]'); return Array.isArray(value) ? value.filter((item) => item && typeof item.id === 'string' && typeof item.name === 'string') : []; }
+function readProjectIndex(workspace:WorkspaceScope=currentWorkspaceScope()): ProjectEntry[] {
+  try { const value = JSON.parse(workspace.read(PROJECT_INDEX_KEY) ?? '[]'); return Array.isArray(value) ? value.filter((item) => item && typeof item.id === 'string' && typeof item.name === 'string') : []; }
   catch { return []; }
 }
-function writeProject(id: string, name: string, state: SavedState) {
+function writeProject(id: string, name: string, state: SavedState,workspace:WorkspaceScope=currentWorkspaceScope()) {
   const key = id === 'default' ? STORAGE_KEY : `${STORAGE_KEY}:${id}`;
-  localStorage.setItem(key, JSON.stringify(state));
-  const entries = readProjectIndex();
+  workspace.write(key, JSON.stringify(state));
+  const entries = readProjectIndex(workspace);
   const entry = { id, name, updatedAt: new Date().toISOString() };
-  localStorage.setItem(PROJECT_INDEX_KEY, JSON.stringify([...entries.filter((item) => item.id !== id), entry]));
-  localStorage.setItem(ACTIVE_PROJECT_KEY, id);
+  workspace.write(PROJECT_INDEX_KEY, JSON.stringify([...entries.filter((item) => item.id !== id), entry]));
+  workspace.write(ACTIVE_PROJECT_KEY, id);
 }
 
 function cabinGlows(zones: ZoneState[]) {
@@ -449,7 +456,7 @@ function LandingCabinExperience({ locale }: { locale: AppLocale }) {
         selectedZoneId: 'windows', projectName: scene.name, cabinConfig: CABIN_PROFILES.g650erVvip,
         aircraftMeshId: profile.id,
       });
-      window.location.assign('/studio');
+      window.history.pushState({},'', '/studio');window.dispatchEvent(new Event('cabin-route'));
     } catch {
       setChallengeStatus(copy.storage);
     }
@@ -643,15 +650,22 @@ function Channel({ locale, name, value, color, onChange }: { locale: AppLocale; 
   </div>;
 }
 
-function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => void }) {
+function Studio({ blocked, onAccount,workspace,visual,onVisual,checkingIdentity,privateEnabled }: { blocked: boolean; onAccount: () => void;workspace:WorkspaceScope;visual:{mode:'2d'|'3d';hq:boolean};onVisual:(mode:'2d'|'3d',hq:boolean)=>void;checkingIdentity:boolean;privateEnabled:boolean }) {
   const [locale, setLocale] = useState<AppLocale>(readAppLocale);
   const [appearance, setAppearance] = useAppearance();
   const [toolsOpen, setToolsOpen] = useState(false);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (blocked) setToolsOpen(false); }, [blocked]);
   const t = (key: StudioCopyKey) => studioText(locale, key);
-  const [projectId, setProjectId] = useState(() => localStorage.getItem(ACTIVE_PROJECT_KEY) ?? 'default');
-  const stored = useMemo(() => readSaved(projectId), [projectId]);
+  const [accountAvatar,setAccountAvatar]=useState('');
+  useEffect(()=>{const controller=new AbortController();const update=(value:PrivateProfile)=>{if(privateEnabled&&workspace.active)setAccountAvatar(typeof value.avatar==='string'&&value.avatar.length<=350000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value.avatar)?value.avatar:'');};const changed=(event:Event)=>{const detail=(event as CustomEvent).detail;if(privateEnabled&&detail?.instance===workspace.instance)update(detail.profile);};window.addEventListener('cabin-profile-changed',changed);if(!privateEnabled)setAccountAvatar('');if(privateEnabled&&workspace.owner)void privateWorkspace(workspace,{operation:'profile-read'},controller.signal).then(value=>update(value as PrivateProfile)).catch(()=>{});return()=>{controller.abort();window.removeEventListener('cabin-profile-changed',changed);};},[workspace,privateEnabled]);
+  const [saveOpen,setSaveOpen]=useState(false);
+  const [projectOpen,setProjectOpen]=useState(false);
+  const [cloudProject,setCloudProject]=useState<CloudProject|null>(null);
+  const [saveStatus,setSaveStatus]=useState('');
+  const initialRecovery=useMemo(()=>{if(!workspace.owner)return null;try{const value=JSON.parse(workspace.read('recovery-v1')??'null');return value?validateCabinProject({kind:'AdigunCabinLightingProject',schemaVersion:1,...value}):null;}catch{return null;}},[workspace]);
+  const [projectId, setProjectId] = useState(() => initialRecovery?.projectId??workspace.read(ACTIVE_PROJECT_KEY) ?? 'default');
+  const stored = useMemo(() => initialRecovery?.state??readSaved(projectId,workspace), [projectId,workspace,initialRecovery]);
   const [zones, setZones] = useState<ZoneState[]>(() => {
     const saved = stored.zones;
     return migrateZones(Array.isArray(saved) ? saved : undefined);
@@ -695,8 +709,9 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
   const [notice, setNotice] = useState('');
   const [tab, setTab] = useState('scene');
   const [menuOpen, setMenuOpen] = useState(false);
-  const [hq4k, setHq4k] = useState(true);
-  const [viewMode, setViewMode] = useState<'2d' | '3d'>('3d');
+  const [hq4k, setHq4k] = useState(visual.hq);
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>(visual.mode);
+  useEffect(()=>onVisual(viewMode,hq4k),[viewMode,hq4k,onVisual]);
   const [cameraView, setCameraView] = useState<'entry' | 'mid-cabin' | 'aft' | 'window-row'>('entry');
   const [configOpen, setConfigOpen] = useState(false);
   const [undo, setUndo] = useState<ZoneState[][]>([]);
@@ -706,7 +721,7 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
   const moodAudioFileRef = useRef<HTMLInputElement>(null);
   const localMoodAudioRef = useRef<HTMLAudioElement | null>(null);
   const localVoiceAudioRef = useRef<HTMLAudioElement | null>(null);
-  const localAudioObjectUrls = useRef(new Set<string>());
+  const localAudioSources = useRef(new LocalAudioSources());
   const audioLoadTicket = useRef(0);
   const stageRef = useRef<HTMLDivElement>(null);
   const cabinCaptureRef = useRef<(() => Promise<Blob>) | null>(null);
@@ -756,18 +771,17 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
   useEffect(() => {
     let cancelled = false;
     const ticket = ++audioLoadTicket.current;
-    void readCabinAudioAsset(currentAudioAssetKey).then((asset) => {
-      if (!asset || cancelled || ticket !== audioLoadTicket.current) return;
-      const objectUrl = URL.createObjectURL(asset.blob);
-      localAudioObjectUrls.current.add(objectUrl);
-      const cue = { objectUrl, fileName: asset.fileName, title: asset.title, rightsReference: asset.rightsReference };
+    void readCabinAudioAsset(currentAudioAssetKey, workspace).then((asset) => {
+      if (!workspace.active || !asset || cancelled || ticket !== audioLoadTicket.current) return;
+      const cue = { fileName: asset.fileName, title: asset.title, rightsReference: asset.rightsReference };
+      localAudioSources.current.register(cue, asset.blob);
       if (asset.role === 'mood' && asset.sceneId) setLocalMoodAudio((current) => ({ ...current, [projectId + ':' + asset.sceneId]: cue }));
       else if (asset.role !== 'mood') setLocalVoiceAudio((current) => ({ ...current, [projectId + ':' + asset.role]: cue }));
     }).catch(() => {
       if (!cancelled && ticket === audioLoadTicket.current) setNotice(t('audioReadFailed'));
     });
     return () => { cancelled = true; };
-  }, [currentAudioAssetKey, projectId]);
+  }, [currentAudioAssetKey, projectId, workspace]);
   const startTransitionPreview = () => {
     const startAt = time >= scene.durationSeconds ? 0 : time;
     playbackTime.current = startAt;
@@ -803,24 +817,23 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
     const moodKey = projectIdAtSave + ':' + sceneId;
     const voiceKey = projectIdAtSave + ':' + role;
     const asset: StoredCabinAudioAsset = { key: cabinAudioAssetKey(projectIdAtSave, role, sceneId ?? undefined), projectId: projectIdAtSave, role, sceneId, fileName: file.name, mediaType: file.type || 'application/octet-stream', title: title.trim(), rightsReference: rightsReference.trim(), savedAt: new Date().toISOString(), blob: file };
-    try { await saveCabinAudioAsset(asset); }
-    catch { setNotice(t('audioSaveFailed')); return; }
+    try { await saveCabinAudioAsset(asset, workspace); }
+    catch { if (workspace.active) setNotice(t('audioSaveFailed')); return; }
+    if (!workspace.active) return;
     audioLoadTicket.current += 1;
-    const objectUrl = URL.createObjectURL(file);
-    localAudioObjectUrls.current.add(objectUrl);
-    const cue = { objectUrl, fileName: file.name, title: title.trim(), rightsReference: rightsReference.trim() };
+    const cue = { fileName: file.name, title: title.trim(), rightsReference: rightsReference.trim() };
+    localAudioSources.current.register(cue, file);
     if (role === 'mood') {
       const previous = localMoodAudio[moodKey];
-      if (previous) { URL.revokeObjectURL(previous.objectUrl); localAudioObjectUrls.current.delete(previous.objectUrl); }
+      if (previous) { localAudioSources.current.release(previous); }
       setLocalMoodAudio((current) => ({ ...current, [moodKey]: cue }));
       setNotice(t('instrumentalAdded').replace('{name}', () => studioSceneName(locale, sceneAtSave)));
     } else {
       const roleKey = voiceKey;
       const previous = localVoiceAudio[roleKey];
       if (previous) {
-        if (localVoiceAudioRef.current?.src === previous.objectUrl) { localVoiceAudioRef.current.pause(); localVoiceAudioRef.current.removeAttribute('src'); localVoiceAudioRef.current.load(); }
-        URL.revokeObjectURL(previous.objectUrl);
-        localAudioObjectUrls.current.delete(previous.objectUrl);
+        if (localVoiceAudioRef.current && localVoiceAudioRef.current.src === localAudioSources.current.get(previous)) { localVoiceAudioRef.current.pause(); localVoiceAudioRef.current.removeAttribute('src'); localVoiceAudioRef.current.load(); }
+        localAudioSources.current.release(previous);
       }
       setLocalVoiceAudio((current) => ({ ...current, [roleKey]: cue }));
       setNotice(t(role === 'welcome' ? 'welcomeRecordingAdded' : 'tourRecordingAdded'));
@@ -835,20 +848,20 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
     const moodKey = audioTrackKey;
     const voiceKey = projectId + ':' + role;
     const sceneName = studioSceneName(locale, scene);
-    try { await deleteCabinAudioAsset(currentAudioAssetKey); }
-    catch { setNotice(t('audioRemoveFailed')); return; }
+    try { await deleteCabinAudioAsset(currentAudioAssetKey, workspace); }
+    catch { if (workspace.active) setNotice(t('audioRemoveFailed')); return; }
+    if (!workspace.active) return;
     audioLoadTicket.current += 1;
     if (role === 'mood') {
       setLocalMoodAudio((current) => { const next = { ...current }; delete next[moodKey]; return next; });
       setNotice(t('audioCueRemoved').replace('{name}', () => sceneName));
     } else {
       const roleKey = voiceKey;
-      if (localVoiceAudioRef.current?.src === cue.objectUrl) { localVoiceAudioRef.current.pause(); localVoiceAudioRef.current.removeAttribute('src'); }
+      if (localVoiceAudioRef.current && localVoiceAudioRef.current.src === localAudioSources.current.get(cue)) { localVoiceAudioRef.current.pause(); localVoiceAudioRef.current.removeAttribute('src'); }
       setLocalVoiceAudio((current) => { const next = { ...current }; delete next[roleKey]; return next; });
       setNotice(t(role === 'welcome' ? 'welcomeRecordingRemoved' : 'tourRecordingRemoved'));
     }
-    URL.revokeObjectURL(cue.objectUrl);
-    localAudioObjectUrls.current.delete(cue.objectUrl);
+    localAudioSources.current.release(cue);
   };  const speakCabinAudio = (kind: 'welcome' | 'tour') => {
     const recordedVoice = localVoiceAudio[projectId + ':' + kind];
     setPlaying(false); moodMusicRef.current?.stop(); localMoodAudioRef.current?.pause();
@@ -857,8 +870,9 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       if (speechTimer.current !== null) { window.clearTimeout(speechTimer.current); speechTimer.current = null; }
       const player = localVoiceAudioRef.current;
-      if (!player) { setNotice(t('recordingPlayerUnavailable')); return; }
-      player.pause(); player.src = recordedVoice.objectUrl; player.currentTime = 0; player.loop = false; player.volume = audioVolume / 100;
+      const source = localAudioSources.current.get(recordedVoice);
+      if (!player || !source) { setNotice(t('recordingPlayerUnavailable')); return; }
+      player.pause(); player.src = source; player.currentTime = 0; player.loop = false; player.volume = audioVolume / 100;
       void player.play().then(() => setNotice(t(kind === 'welcome' ? 'welcomeRecordingStarted' : 'tourRecordingStarted')))
         .catch(() => setNotice(t('recordingPlaybackFailed')));
       return;
@@ -913,14 +927,15 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
     const element = localMoodAudioRef.current;
     if (!element) return;
     element.volume = audioVolume / 100;
-    if (!currentMoodAudio) {
+    const source = currentMoodAudio && localAudioSources.current.get(currentMoodAudio);
+    if (!source) {
       element.pause();
       element.removeAttribute('src');
       element.load();
       return;
     }
-    if (element.src !== currentMoodAudio.objectUrl) {
-      element.src = currentMoodAudio.objectUrl;
+    if (element.src !== source) {
+      element.src = source;
       element.loop = true;
       element.load();
     }
@@ -947,8 +962,7 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
     moodMusicRef.current?.stop();
     localMoodAudioRef.current?.pause();
     localVoiceAudioRef.current?.pause();
-    for (const objectUrl of localAudioObjectUrls.current) URL.revokeObjectURL(objectUrl);
-    localAudioObjectUrls.current.clear();
+    localAudioSources.current.clear();
     void audioContext.current?.close();
   }, []);
   useEffect(() => {
@@ -983,13 +997,13 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
 
   useEffect(() => {
     const persist = () => {
-      try { writeProject(projectId, projectName, { zones, scenes, intensity, activeSceneId, selectedZoneId: selected, projectName, cabinConfig, aircraftMeshId }); }
-      catch { setNotice(t('browserStorageUnavailable')); }
+      try { const snapshot={projectId,state:{zones,scenes,intensity,activeSceneId,selectedZoneId:selected,projectName,cabinConfig,aircraftMeshId}};workspace.snapshot=snapshot;workspace.write("recovery-v1",JSON.stringify(snapshot)); }
+      catch { if(workspace.active)setNotice(t('browserStorageUnavailable')); }
     };
     const timer = window.setTimeout(persist, 300);
     window.addEventListener('pagehide', persist);
     return () => { window.clearTimeout(timer); window.removeEventListener('pagehide', persist); };
-  }, [zones, scenes, intensity, activeSceneId, selected, projectName, projectId, cabinConfig, aircraftMeshId]);
+  }, [zones, scenes, intensity, activeSceneId, selected, projectName, projectId, cabinConfig, aircraftMeshId,workspace]);
   useEffect(() => {
     if (!playing) return;
     playStart.current = performance.now() - playbackTime.current * 1000;
@@ -1087,29 +1101,30 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
   };
   const resetScene = () => { const defaults = makeDefaultZones(); setPlaying(false); setUndo([]); setRedo([]); setScenes(copy(PRESETS)); setZones(defaults); setEffectiveImmediately(Object.fromEntries(defaults.map((zone) => [zone.id, zone.rgbw])) as Record<ControlZoneId, RGBW>); setActiveSceneId('aurora'); setSelected('ceiling'); setTime(0); setIntensity(72); setCabinConfig(DEFAULT_CABIN_CONFIG); setCabinDraft(DEFAULT_CABIN_CONFIG); setAircraftMeshId(DEFAULT_CABIN_MESH_ID); setAircraftMeshDraftId(DEFAULT_CABIN_MESH_ID); setNotice(t('localReset')); };
   const currentProjectState = (): SavedState => ({ zones, scenes, intensity, activeSceneId, selectedZoneId: selected, projectName, cabinConfig, aircraftMeshId });
-  const saveProject = () => { try { writeProject(projectId, projectName, currentProjectState()); setNotice(t('projectSaved').replace('{name}', () => projectName)); } catch { setNotice(t('projectStorageFailed')); } };
-  const loadProject = (id: string, name: string) => {
-    const next = readSaved(id);
-    const nextZones = Array.isArray(next.zones) ? migrateZones(next.zones) : makeDefaultZones();
+  const saveProject = () => setSaveOpen(true);
+  const loadProject = (id: string, name: string,provided?:SavedState) => {
+    setCloudProject(null);setSaveStatus('');
+    const next = provided??readSaved(id,workspace);
+    const nextZones = provided?structuredClone(provided.zones):Array.isArray(next.zones) ? migrateZones(next.zones) : makeDefaultZones();
     let nextScenes: SceneFile[]; try {
       const savedScenes = Array.isArray(next.scenes) && next.scenes.length ? next.scenes.map(validateSceneFile) : [];
-      nextScenes = [...savedScenes, ...PRESETS.filter((preset) => !savedScenes.some((item) => item.id === preset.id)).map(copy)];
+      nextScenes = provided?savedScenes:[...savedScenes, ...PRESETS.filter((preset) => !savedScenes.some((item) => item.id === preset.id)).map(copy)];
       if (!nextScenes.length) nextScenes = copy(PRESETS);
     } catch { nextScenes = copy(PRESETS); }
     const nextMeshId = Object.hasOwn(next, 'aircraftMeshId') ? getCabinMeshProfile(next.aircraftMeshId)?.id ?? null : DEFAULT_CABIN_MESH_ID;
-    setProjectId(id); localStorage.setItem(ACTIVE_PROJECT_KEY, id); setProjectName(next.projectName || name); setZones(nextZones); setScenes(nextScenes); setIntensity(Number.isFinite(next.intensity) ? Math.max(0, Math.min(100, next.intensity!)) : 72); setActiveSceneId(next.activeSceneId || 'aurora'); setSelected(next.selectedZoneId && (ZONE_IDS.includes(next.selectedZoneId as ZoneId) || next.selectedZoneId.startsWith('fixture:')) ? next.selectedZoneId : 'ceiling'); setCabinConfig(validateCabinConfig(next.cabinConfig ?? {})); setCabinDraft(validateCabinConfig(next.cabinConfig ?? {})); setAircraftMeshId(nextMeshId); setAircraftMeshDraftId(nextMeshId); setUndo([]); setRedo([]); setPlaying(false); setTime(0); setEffectiveImmediately(Object.fromEntries(nextZones.map((zone) => [zone.id, zone.rgbw])) as Record<ControlZoneId, RGBW>); setNotice(t('projectOpened').replace('{name}', () => name));
+    setProjectId(id); workspace.write(ACTIVE_PROJECT_KEY, id); setProjectName(next.projectName || name); setZones(nextZones); setScenes(nextScenes); setIntensity(Number.isFinite(next.intensity) ? Math.max(0, Math.min(100, next.intensity!)) : 72); setActiveSceneId(next.activeSceneId || 'aurora'); setSelected(next.selectedZoneId && (ZONE_IDS.includes(next.selectedZoneId as ZoneId) || next.selectedZoneId.startsWith('fixture:')) ? next.selectedZoneId : 'ceiling'); setCabinConfig(validateCabinConfig(next.cabinConfig ?? {})); setCabinDraft(validateCabinConfig(next.cabinConfig ?? {})); setAircraftMeshId(nextMeshId); setAircraftMeshDraftId(nextMeshId); setUndo([]); setRedo([]); setPlaying(false); setTime(0); setEffectiveImmediately(Object.fromEntries(nextZones.map((zone) => [zone.id, zone.rgbw])) as Record<ControlZoneId, RGBW>); setNotice(t('projectOpened').replace('{name}', () => name));
   };
-  const openProject = () => {
-    const index = readProjectIndex(); if (!index.length) { setNotice(t('saveBeforeOpening')); return; }
-    try { writeProject(projectId, projectName, currentProjectState()); } catch { setNotice(t('currentProjectSaveFailed')); return; }
-    const answer = window.prompt(t('projectNumber') + '\n' + index.map((item, i) => `${i + 1}. ${item.name}`).join('\n'), '1');
-    const entry = index[Number(answer) - 1]; if (entry) loadProject(entry.id, entry.name);
-  };
+  useEffect(()=>{
+    const open=(event:Event)=>{const detail=(event as CustomEvent).detail;if(!workspace.active||detail?.instance!==workspace.instance)return;try{const file=validateCabinProject(detail.document??detail.row?.document);loadProject(file.projectId,file.state.projectName!,file.state);setCloudProject(detail.row??null);setSaveStatus(({en:'Account project',de:'Kontoprojekt',yo:'Iṣẹ́ àkọọ́lẹ̀',pcm:'Account project'}[locale]));}catch{setNotice(t('projectStorageFailed'));}};
+    window.addEventListener('cabin-private-open',open);return()=>window.removeEventListener('cabin-private-open',open);
+  });
+  const openProject = () => setProjectOpen(true);
   const createProject = () => {
     const name = window.prompt(t('newProjectName'), t('defaultProjectName'));
     if (!name?.trim()) return;
-    try { writeProject(projectId, projectName, currentProjectState()); } catch { setNotice(t('currentProjectSaveFailed')); return; }
-    const id = crypto.randomUUID(); setProjectId(id); localStorage.setItem(ACTIVE_PROJECT_KEY, id); setProjectName(name.trim()); resetScene(); setNotice(t('projectCreated').replace('{value}', () => name.trim()));
+    if(!window.confirm(({en:'Create a new project? Save the current project first if needed.',de:'Neues Projekt erstellen? Speichere das aktuelle Projekt vorher bei Bedarf.',yo:'Ṣẹ̀dá iṣẹ́ tuntun? Fi iṣẹ́ lọwọlọwọ pamọ́ kọ́kọ́ bí ó bá yẹ.',pcm:'Create new project? Save your current project first if you need am.'}[locale])))return;
+    setCloudProject(null);setSaveStatus('');
+    const id = crypto.randomUUID(); setProjectId(id); workspace.write(ACTIVE_PROJECT_KEY, id); setProjectName(name.trim()); resetScene(); setNotice(t('projectCreated').replace('{value}', () => name.trim()));
   };
   const changeCabin = () => { setCabinDraft(cabinConfig); setAircraftMeshDraftId(aircraftMeshId); setConfigOpen((open) => !open); setTab('scene'); };
   const createNewScene = () => {
@@ -1203,18 +1218,22 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
     } catch (error) { setNotice(error instanceof Error ? error.message : t('export4KFailed')); }
   };
   const importScene = async (file?: File) => {
-    if (!file) return;
+    if (!file || !workspace.active) return;
     try {
-      const parsed = validateSceneFile(JSON.parse(await file.text()));
+      const text = await file.text();
+      if (!workspace.active) return;
+      const parsed = validateSceneFile(JSON.parse(text));
       setScenes((all) => [...all.filter((item) => item.id !== parsed.id), parsed]); setActiveSceneId(parsed.id); applySceneAt(0, parsed); setZones((previous) => previous.map((zone) => ({ ...zone, rgbw: parsed.keyframes[0].targets[zone.id] ?? zone.rgbw }))); setNotice(t('sceneImported').replace('{name}', () => studioSceneName(locale, parsed)));
-    } catch (error) { setNotice(studioSceneDiagnostic(locale, error, 'sceneValidationFailed')); }
+    } catch (error) { if (workspace.active) setNotice(studioSceneDiagnostic(locale, error, 'sceneValidationFailed')); }
     if (importRef.current) importRef.current.value = '';
   };
   const importScenario = async (file?: File) => {
-    if (!file) return;
+    if (!file || !workspace.active) return;
     try {
       if (file.size > MAX_SCENARIO_PACKAGE_BYTES) throw new Error('Scenario package exceeds the 64 KiB review limit.');
-      const scenario = validateScenarioPackage(JSON.parse(await file.text()));
+      const text = await file.text();
+      if (!workspace.active) return;
+      const scenario = validateScenarioPackage(JSON.parse(text));
       const importedZones = migrateZones(scenario.zones);
       const nextState: SavedState = {
         zones: importedZones, scenes: scenario.scenes.map(copy), intensity: scenario.masterIntensity,
@@ -1222,9 +1241,9 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
         cabinConfig: scenario.cabin.config,
       };
       // Preserve the current workspace, then import as a separate browser-local project.
-      writeProject(projectId, projectName, currentProjectState());
+      writeProject(projectId, projectName, currentProjectState(),workspace);
       const nextId = crypto.randomUUID();
-      writeProject(nextId, scenario.projectName, nextState);
+      writeProject(nextId, scenario.projectName, nextState,workspace);
       setProjectId(nextId); setProjectName(scenario.projectName); setZones(importedZones);
       setScenes(scenario.scenes.map(copy)); setIntensity(scenario.masterIntensity);
       setActiveSceneId(scenario.activeSceneId); setSelected('ceiling');
@@ -1232,7 +1251,7 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
       setUndo([]); setRedo([]); setPlaying(false); setTime(0);
       setEffectiveImmediately(Object.fromEntries(importedZones.map((zone) => [zone.id, zone.rgbw])) as Record<ControlZoneId, RGBW>);
       setNotice(t('scenarioImported').replace('{name}', () => scenario.projectName));
-    } catch (error) { setNotice(studioSceneDiagnostic(locale, error, 'scenarioValidationFailed')); }
+    } catch (error) { if (workspace.active) setNotice(studioSceneDiagnostic(locale, error, 'scenarioValidationFailed')); }
     if (scenarioImportRef.current) scenarioImportRef.current.value = '';
   };
   const chooseTab = (next: string, section: string) => {
@@ -1252,17 +1271,17 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
     ...inspectorZones.map((zone) => ({ id: `zone:${zone.id}`, title: studioZoneName(locale, zone), detail: studioZoneDetail(locale, zone), keywords: zone.id, run: () => { setSelected(zone.id); chooseTab('zones', 'zone-inspector'); requestAnimationFrame(() => document.getElementById('zone-picker')?.focus()); } })),
     ...scenes.map((item) => ({ id: `scene:${item.id}`, title: studioSceneName(locale, item), detail: t('sceneLibrary'), keywords: item.id, run: () => { chooseScene(item.id); chooseTab('scene', 'cabin-view'); } })),
   ];
-  return <main ref={(node) => { if (node) node.inert = blocked; }} className="studio-shell" data-active-tab={tab} lang={locale}>
+  return <main {...{inert:blocked?"":undefined}} className="studio-shell" data-active-tab={tab} lang={locale}>
     <header className="studio-topbar"><div className="product-company-identity"><Brand /><CompanyBrands label={LANDING_COPY[locale].companyLinks} /></div>
       <div className="top-spacer" />
       <div className="top-actions"><span className="mode-pill compact-mode" title={t('offlineStatus')}><i className="status-pulse" /> {t('offlineShort')}</span><button className="button button-quiet button-sm top-save" onClick={saveScene}><Save size={15} /> {t('saveScene')}</button><button className="button button-primary button-sm top-export" onClick={() => void exportCabin4K()}><Download size={15} /> {t('export')}</button><button className="icon-button" title={t('help')} aria-label={t('help')} onClick={() => setNotice(t('studioHelp'))}><CircleHelp size={18} /></button>
-        <button type="button" className="icon-button" title={accountLabel[locale]} aria-label={accountLabel[locale]} aria-haspopup="dialog" onClick={onAccount}><UserRound size={18} aria-hidden="true" /></button>
+        <button type="button" className="icon-button" title={accountLabel[locale]} aria-label={accountLabel[locale]} aria-haspopup="dialog" onClick={onAccount}>{accountAvatar?<img src={accountAvatar} alt="" width={24} height={24} style={{borderRadius:"50%",objectFit:"cover"}}/>:<UserRound size={18} aria-hidden="true" />}</button>
         <button ref={moreButtonRef} className="icon-button" title={t('moreActions')} aria-label={t('moreActions')} aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><MoreHorizontal size={20} /></button>
       </div>
       {menuOpen && <><button className="dismiss-overlay" aria-label={t('closeMenu')} onClick={() => setMenuOpen(false)} /><div className="top-menu" role="menu"><button role="menuitem" onClick={() => { setMenuOpen(false); setToolsOpen(true); }}>{PREFERENCE_COPY[locale].tools}</button><button role="menuitem" onClick={() => { setMenuOpen(false); onAccount(); }}>{accountLabel[locale]}</button><button role="menuitem" disabled={!undo.length} onClick={() => { setMenuOpen(false); undoOnce(); }}><Undo2 size={15} /> {t('undo')}</button><button role="menuitem" disabled={!redo.length} onClick={() => { setMenuOpen(false); redoOnce(); }}><Redo2 size={15} /> {t('redo')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); saveScene(); }}><Save size={15} /> {t('saveSceneLocal')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); exportScene(); }}><Download size={15} /> {t('exportSceneJson')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); exportPreflight(); }}><ClipboardCheck size={15} /> {t('exportPreflight')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); void exportCabin4K(); }}><Download size={15} /> {t('exportCabin')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); importRef.current?.click(); }}><Upload size={15} /> {t('importScene')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); scenarioImportRef.current?.click(); }}><Upload size={15} /> {t('importScenario')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); resetScene(); }}><RotateCcw size={15} /> {t('resetStudio')}</button><button role="menuitem" onClick={() => { setMenuOpen(false); setNotice(t('simulationOnly')); }}><ShieldCheck size={15} /> {t('modeSafety')}</button></div></>}
     </header>
     {toolsOpen && !blocked && <StudioTools locale={locale} changeLocale={(next) => { setLocale(next); saveAppLocale(next); }} appearance={appearance} changeAppearance={setAppearance} results={toolsResults} close={closeTools} account={onAccount} accountLabel={accountLabel[locale]} />}
-    <div className="studio-layout">
+    <div className="studio-layout" {...{inert:blocked||checkingIdentity?"":undefined}}>
       <aside className="studio-rail" aria-label={t('studioSections')}>
         <span className="rail-label">{t('workspace')}</span>
         <button aria-label={t('cabinOverview')} title={t('cabinOverview')} aria-current={tab === 'scene' ? 'page' : undefined} className={tab === 'scene' ? 'active' : ''} onClick={() => chooseTab('scene', 'cabin-view')}><LayoutGrid size={18} /><span>{t('cabinOverview')}</span></button>
@@ -1270,8 +1289,10 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
         <button aria-label={t('choreography')} title={t('choreography')} aria-current={tab === 'timeline' ? 'page' : undefined} className={tab === 'timeline' ? 'active' : ''} onClick={() => chooseTab('timeline', 'timeline')}><Waves size={18} /><span>{t('choreography')}</span></button>
         <button aria-label={t('sceneLibrary')} title={t('sceneLibrary')} aria-current={tab === 'library' ? 'page' : undefined} className={tab === 'library' ? 'active' : ''} onClick={() => chooseTab('library', 'scene-library')}><Bookmark size={18} /><span>{t('sceneLibrary')}</span></button>
         <div className="rail-divider" />
-        <span className="rail-label">{t('project')}</span>
+        <span className="rail-label" title={projectName} style={{maxWidth:"100%",overflow:"hidden",whiteSpace:"nowrap",textOverflow:"ellipsis"}}>{t('project')} · {projectName}</span>
         <button aria-label={t('saveScene')} title={t('saveScene')} onClick={saveScene}><Save size={18} /><span>{t('saveScene')}</span></button>
+        {projectOpen&&<ProjectOpenDialog locale={locale} privateEnabled={privateEnabled} scope={workspace} entries={readProjectIndex(workspace)} openBrowser={loadProject} openFile={file=>loadProject(file.projectId,file.state.projectName!,file.state)} openCloud={()=>{setProjectOpen(false);onAccount();}} saveCurrent={()=>{setProjectOpen(false);setSaveOpen(true);}} close={()=>setProjectOpen(false)}/>}
+        {saveOpen&&<ProjectSaveDialog locale={locale} privateEnabled={privateEnabled} scope={workspace} projectId={projectId} state={currentProjectState()} row={cloudProject} close={()=>setSaveOpen(false)} saveBrowser={(name,state)=>writeProject(projectId,name,state,workspace)} saved={(name,status,row)=>{workspace.snapshot={projectId,state:{...currentProjectState(),projectName:name}};setProjectName(name);setSaveStatus(status);setCloudProject(row);setNotice(status);}}/>}
         <button aria-label={t('saveProject')} title={t('saveProject')} onClick={saveProject}><Save size={18} /><span>{t('saveProject')}</span></button>
         <button aria-label={t('openProject')} title={t('openProject')} onClick={openProject}><LayoutGrid size={18} /><span>{t('openProject')}</span></button>
         <button aria-label={t('newProject')} title={t('newProject')} onClick={createProject}><Plus size={18} /><span>{t('newProject')}</span></button>
@@ -1298,7 +1319,7 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
                 <button type="submit" className="button button-quiet button-sm">{t('loadCabinLayout')}</button>
               </form>}
               <div className={`cabin-stage ${hq4k ? 'quality-high' : ''}`} data-view-mode={viewMode} data-cabin-layout={cabinConfig.layoutId} data-aircraft-mesh-id={selectedMeshProfile?.id ?? ''} ref={stageRef}><div className="stage-grid" /><div className="stage-crosshair" />
-                {viewMode === '3d' ? <><Suspense fallback={<div className="cabin3d-loading" role="status">{t('meshLoading')}</div>}>{selectedMeshProfile ? <CabinAsset3D locale={locale} key={selectedMeshProfile.id} profile={selectedMeshProfile} zones={zones} effective={effectiveRGBW} intensity={intensity} selected={selected} onSelect={(id) => { if (inspectorZoneIds.has(id)) setSelected(id); }} highQuality={hq4k} previewActive={playing} previewMotion={playing && motionPreview} previewTime={time} previewDuration={scene.durationSeconds} previewStartedAt={previewStartedAt} scene={scene} cameraView={cameraView} captureRef={cabinCaptureRef} cameraResetRef={cameraResetRef} /> : <Cabin3D locale={locale} key={JSON.stringify(cabinConfig)} config={cabinConfig} zones={zones} effective={effectiveRGBW} intensity={intensity} selected={selected} onSelect={(id) => { if (inspectorZoneIds.has(id)) setSelected(id); }} highQuality={hq4k} previewActive={playing} previewMotion={playing && motionPreview} previewTime={time} previewDuration={scene.durationSeconds} cameraView={cameraView} captureRef={cabinCaptureRef} cameraResetRef={cameraResetRef} />}</Suspense><select className="camera-angle-select" aria-label={t('cameraAngle')} value={cameraView} onChange={(event) => setCameraView(event.target.value as typeof cameraView)}><option value="entry">{t('entryView')}</option><option value="mid-cabin">{t('midCabin')}</option><option value="aft">{t('aftView')}</option><option value="window-row">{t('windowRow')}</option></select></> : <><CabinDrawing locale={locale} zones={inspectorZones.map((zone) => ({ ...zone, rgbw: Object.fromEntries(Object.entries(effectiveRGBW[zone.id] ?? zone.rgbw).map(([key, value]) => [key, value * intensity / 100])) as RGBW }))} selected={selected} onSelect={(id) => { if (inspectorZoneIds.has(id)) setSelected(id); }} config={cabinConfig} /><div className="stage-scale"><span /> {selectedMeshProfile ? `${selectedMeshProfile.label.toUpperCase()} · ${t('referenceMap2D')}` : `${studioCabinLayoutName(locale, cabinConfig.layoutId).toUpperCase()} · ${t('referenceMap2D')}`}</div></>}
+                {(!workspace.owner&&blocked)||checkingIdentity ? null : viewMode === '3d' ? <><Suspense fallback={<div className="cabin3d-loading" role="status">{t('meshLoading')}</div>}>{selectedMeshProfile ? <CabinAsset3D locale={locale} key={selectedMeshProfile.id} profile={selectedMeshProfile} zones={zones} effective={effectiveRGBW} intensity={intensity} selected={selected} onSelect={(id) => { if (inspectorZoneIds.has(id)) setSelected(id); }} highQuality={hq4k} previewActive={playing} previewMotion={playing && motionPreview} previewTime={time} previewDuration={scene.durationSeconds} previewStartedAt={previewStartedAt} scene={scene} cameraView={cameraView} captureRef={cabinCaptureRef} cameraResetRef={cameraResetRef} /> : <Cabin3D locale={locale} key={JSON.stringify(cabinConfig)} config={cabinConfig} zones={zones} effective={effectiveRGBW} intensity={intensity} selected={selected} onSelect={(id) => { if (inspectorZoneIds.has(id)) setSelected(id); }} highQuality={hq4k} previewActive={playing} previewMotion={playing && motionPreview} previewTime={time} previewDuration={scene.durationSeconds} cameraView={cameraView} captureRef={cabinCaptureRef} cameraResetRef={cameraResetRef} />}</Suspense><select className="camera-angle-select" aria-label={t('cameraAngle')} value={cameraView} onChange={(event) => setCameraView(event.target.value as typeof cameraView)}><option value="entry">{t('entryView')}</option><option value="mid-cabin">{t('midCabin')}</option><option value="aft">{t('aftView')}</option><option value="window-row">{t('windowRow')}</option></select></> : <><CabinDrawing locale={locale} zones={inspectorZones.map((zone) => ({ ...zone, rgbw: Object.fromEntries(Object.entries(effectiveRGBW[zone.id] ?? zone.rgbw).map(([key, value]) => [key, value * intensity / 100])) as RGBW }))} selected={selected} onSelect={(id) => { if (inspectorZoneIds.has(id)) setSelected(id); }} config={cabinConfig} /><div className="stage-scale"><span /> {selectedMeshProfile ? `${selectedMeshProfile.label.toUpperCase()} · ${t('referenceMap2D')}` : `${studioCabinLayoutName(locale, cabinConfig.layoutId).toUpperCase()} · ${t('referenceMap2D')}`}</div></>}
               </div>
               <div className="cabin-legend"><span><i className="legend-active" /> {t('activeZone')}: {studioZoneName(locale, currentZone)}</span><span><i className="legend-zone" /> {t('doubleClickFixture')}</span><span className="legend-revision">{selectedMeshProfile ? `${studioGeometryAccuracy(locale, selectedMeshProfile.accuracy)} · ${t('legendSimulation')}` : t('legendReference')}</span></div>
             </section>
@@ -1343,7 +1364,7 @@ function Studio({ blocked, onAccount }: { blocked: boolean; onAccount: () => voi
               </div>
             </section>
             <section className="panel scene-library" id="scene-library" tabIndex={-1}>
-              <div className="library-head"><div><span className="panel-overline">{t('sceneLibrary')}</span><h2>{t('startWithMood')}</h2></div><div className="library-tools"><button className="icon-button" aria-label={t('duplicateScene')} title={t('duplicateScene')} onClick={() => duplicateScene(scene.id)}><CopyPlus size={15} /></button><button className="icon-button" aria-label={t('renameScene')} title={t('renameScene')} onClick={() => renameScene(scene.id)}><Settings2 size={15} /></button><button className="icon-button" aria-label={t('deleteScene')} title={t('deleteScene')} onClick={() => deleteScene(scene.id)}><Trash2 size={15} /></button><span className="local-badge"><span /> {t('savedLocally')}</span></div></div>
+              <div className="library-head"><div><span className="panel-overline">{t('sceneLibrary')}</span><h2>{t('startWithMood')}</h2></div><div className="library-tools"><button className="icon-button" aria-label={t('duplicateScene')} title={t('duplicateScene')} onClick={() => duplicateScene(scene.id)}><CopyPlus size={15} /></button><button className="icon-button" aria-label={t('renameScene')} title={t('renameScene')} onClick={() => renameScene(scene.id)}><Settings2 size={15} /></button><button className="icon-button" aria-label={t('deleteScene')} title={t('deleteScene')} onClick={() => deleteScene(scene.id)}><Trash2 size={15} /></button><span className="local-badge" title={saveStatus||({en:'Browser recovery',de:'Browser-Wiederherstellung',yo:'Ìmúpadà aṣàwákiri',pcm:'Browser recovery'}[locale])}><span /> {saveStatus||({en:'Browser recovery',de:'Browser-Wiederherstellung',yo:'Ìmúpadà aṣàwákiri',pcm:'Browser recovery'}[locale])}</span></div></div>
               <div className="scene-cards">{scenes.map((item) => { const last = item.keyframes[item.keyframes.length - 1].targets; const samples = [last.ceiling, last.windows, last.sidewalls, last.footwell]; return <button key={item.id} className={`scene-card ${item.id === activeSceneId ? 'selected' : ''}`} onClick={() => chooseScene(item.id)} aria-pressed={item.id === activeSceneId}>
                 <span className="scene-swatch">{samples.map((sample, index) => <i key={index} style={{ background: toHex(sample), color: toHex(sample) }} />)}</span><strong>{studioSceneName(locale, item)}</strong><small>{t('sceneDuration').replace('{duration}', String(item.durationSeconds))}</small>{item.id === activeSceneId && <Check className="scene-check" size={15} />}
               </button>; })}</div>
@@ -1379,7 +1400,9 @@ function formatTime(seconds: number) {
 }
 
 export default function App() {
-  const isStudio = window.location.pathname.replace(/\/$/, '') === '/studio';
+  const [path,setPath]=useState(window.location.pathname);
+  useEffect(()=>{const update=()=>{const next=window.location.pathname;if(next.replace(/\/$/,'')!=='/studio')retireVerifiedWorkspace();setPath(next);};window.addEventListener('cabin-route',update);window.addEventListener('popstate',update);return()=>{window.removeEventListener('cabin-route',update);window.removeEventListener('popstate',update);};},[]);
+  const isStudio = path.replace(/\/$/, '') === '/studio';
   return isStudio ? <StudioWithAccess /> : <Landing />;
 }
 
@@ -1387,9 +1410,20 @@ export default function App() {
 
 function StudioWithAccess() {
   const access = useStudioAccess();
+  // Retain display preferences across private-workspace teardown; no project data is retained here.
+  const [visual,setVisual]=useState<{mode:'2d'|'3d';hq:boolean}>({mode:'3d',hq:true});
+  const updateVisual=useCallback((mode:'2d'|'3d',hq:boolean)=>setVisual(previous=>previous.mode===mode&&previous.hq===hq?previous:{mode,hq}),[]);
   const [open, setOpen] = useState(() => new URLSearchParams(window.location.search).get('account') === '1');
+  const [dismissed,setDismissed]=useState<string|null>(null);
+  const lockKey=access.workspace.instance+':'+access.sessionEnded+':'+access.guest;
+  const accountDismissed=dismissed===lockKey;
+  const reopen=useRef<HTMLButtonElement>(null);
+  const accountText=cabinAccountCopy(readAppLocale());
+  const showAccount=()=>{setDismissed(null);setOpen(true);};
+  const closeAccount=()=>{setDismissed(access.locked?lockKey:null);setOpen(false);requestAnimationFrame(()=>{if(access.locked)reopen.current?.focus();else document.querySelector<HTMLElement>('.studio-topbar button[aria-haspopup="dialog"]')?.focus();});};
   return <>
-    <Studio blocked={access.locked || open} onAccount={() => setOpen(true)} />
-    {(access.locked || open) && <CabinAccount access={access} close={() => setOpen(false)} />}
+    <Studio privateEnabled={access.privateEnabled} key={"studio:"+access.workspace.instance} visual={visual} onVisual={updateVisual} checkingIdentity={access.checkingIdentity} workspace={access.workspace} blocked={access.locked || open} onAccount={showAccount} />
+    {(open || (access.locked&&!accountDismissed)) && <CabinAccount key={"account:"+access.workspace.instance} access={access} close={closeAccount} />}
+    {access.locked&&accountDismissed&&!open&&<div className="cabin-account-backdrop"><section className="cabin-account" aria-label={accountText.heading}><p>{access.sessionEnded?accountText.again:access.guest==='expired'?accountText.expired:access.guest==='unavailable'?accountText.unavailable:accountText.checking}</p><div className="cabin-account-actions"><button ref={reopen} className="button button-primary" onClick={showAccount}>{accountText.heading}</button><a className="button button-quiet" href="/">{accountText.back}</a></div></section></div>}
   </>;
 }

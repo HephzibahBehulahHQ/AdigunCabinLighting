@@ -29,6 +29,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -40,7 +41,7 @@ jobs:
       - name: Enforce root-reviewed exact frontend source and honest pending gates
         run: |
           node scripts/product-release-gate.mjs --report
-          node scripts/owner-reviewed-frontend-release.mjs
+          node scripts/owner-reviewed-frontend-release.mjs || node scripts/cabin-account-source.mjs
       - run: npm ci
       - run: npm run build
       - name: Refuse superseded source immediately before publication

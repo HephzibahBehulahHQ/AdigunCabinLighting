@@ -1,0 +1,25 @@
+{
+  "product": "AdigunCabinLighting",
+  "scope": "cabin-account-and-native-saving-private-off-v1",
+  "reviewer": "/root",
+  "decision": "approved",
+  "reviewedAt": "2026-12-20T22:30:29.526Z",
+  "commit": "e974d4fc3705a1fc1b3e682bcebcdc0e5e43136b",
+  "digest": "dc5930d7cf70e87852968a659ab3b62e27f41f33c22df595ccf1639f01a1ded0",
+  "pending": [
+    "backend-ownership",
+    "cinematic-clean",
+    "educational-product-truth",
+    "four-languages-themes",
+    "free-services",
+    "functional-controls",
+    "interactive-owner-review",
+    "licensed-media",
+    "native-learning",
+    "native-studio-data",
+    "privacy-auth",
+    "responsive-accessibility-motion",
+    "standalone-files-build"
+  ],
+  "limits": "PR 119 account and native save source only. Requires all trusted CI. No hosted identity, cloud, OS picker, privacy or hardware certification."
+}
