@@ -1219,18 +1219,22 @@ function Studio({ blocked, onAccount,workspace,visual,onVisual,checkingIdentity,
     } catch (error) { setNotice(error instanceof Error ? error.message : t('export4KFailed')); }
   };
   const importScene = async (file?: File) => {
-    if (!file) return;
+    if (!file || !workspace.active) return;
     try {
-      const parsed = validateSceneFile(JSON.parse(await file.text()));
+      const text = await file.text();
+      if (!workspace.active) return;
+      const parsed = validateSceneFile(JSON.parse(text));
       setScenes((all) => [...all.filter((item) => item.id !== parsed.id), parsed]); setActiveSceneId(parsed.id); applySceneAt(0, parsed); setZones((previous) => previous.map((zone) => ({ ...zone, rgbw: parsed.keyframes[0].targets[zone.id] ?? zone.rgbw }))); setNotice(t('sceneImported').replace('{name}', () => studioSceneName(locale, parsed)));
-    } catch (error) { setNotice(studioSceneDiagnostic(locale, error, 'sceneValidationFailed')); }
+    } catch (error) { if (workspace.active) setNotice(studioSceneDiagnostic(locale, error, 'sceneValidationFailed')); }
     if (importRef.current) importRef.current.value = '';
   };
   const importScenario = async (file?: File) => {
-    if (!file) return;
+    if (!file || !workspace.active) return;
     try {
       if (file.size > MAX_SCENARIO_PACKAGE_BYTES) throw new Error('Scenario package exceeds the 64 KiB review limit.');
-      const scenario = validateScenarioPackage(JSON.parse(await file.text()));
+      const text = await file.text();
+      if (!workspace.active) return;
+      const scenario = validateScenarioPackage(JSON.parse(text));
       const importedZones = migrateZones(scenario.zones);
       const nextState: SavedState = {
         zones: importedZones, scenes: scenario.scenes.map(copy), intensity: scenario.masterIntensity,
@@ -1248,7 +1252,7 @@ function Studio({ blocked, onAccount,workspace,visual,onVisual,checkingIdentity,
       setUndo([]); setRedo([]); setPlaying(false); setTime(0);
       setEffectiveImmediately(Object.fromEntries(importedZones.map((zone) => [zone.id, zone.rgbw])) as Record<ControlZoneId, RGBW>);
       setNotice(t('scenarioImported').replace('{name}', () => scenario.projectName));
-    } catch (error) { setNotice(studioSceneDiagnostic(locale, error, 'scenarioValidationFailed')); }
+    } catch (error) { if (workspace.active) setNotice(studioSceneDiagnostic(locale, error, 'scenarioValidationFailed')); }
     if (scenarioImportRef.current) scenarioImportRef.current.value = '';
   };
   const chooseTab = (next: string, section: string) => {
