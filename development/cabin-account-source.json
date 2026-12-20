@@ -3,9 +3,9 @@
   "scope": "cabin-account-and-native-saving-private-off-v1",
   "reviewer": "/root",
   "decision": "approved",
-  "reviewedAt": "2026-12-20T23:21:07.667Z",
-  "commit": "bf04fe0920ff7857f3a043aa73bf5ab391b4d7e5",
-  "digest": "d0818075c80cf4ddea1242d416ab9fcbda3724502717b0e26f7e2280c0c7a90c",
+  "reviewedAt": "2026-12-20T23:59:35.869Z",
+  "commit": "88a12b66b19334f68c857f416cf613b293f16c57",
+  "digest": "8126a6426cb8fb38cfb1f761b0b6d61dba496e2f278acbd204b49860eb205ba3",
   "pending": [
     "backend-ownership",
     "cinematic-clean",
@@ -21,5 +21,5 @@
     "responsive-accessibility-motion",
     "standalone-files-build"
   ],
-  "limits": "CI-only native cabin, profile and isolated mailbox tests. Exact CI required. Private workspaces off. No hosted identity, cloud, picker, privacy or hardware certification."
+  "limits": "CI-only native cabin, profile, two-tab transition and isolated mailbox tests. Exact CI required. Private workspaces off. No hosted identity, cloud, picker, privacy or hardware certification."
 }
