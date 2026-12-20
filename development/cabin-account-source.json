@@ -3,9 +3,9 @@
   "scope": "cabin-account-and-native-saving-private-off-v1",
   "reviewer": "/root",
   "decision": "approved",
-  "reviewedAt": "2026-12-20T22:25:43.965Z",
-  "commit": "a9332ee5e7cf37b3f5b89452e956e1ce3101fbd1",
-  "digest": "8a774f4e65087ddc4a6679e8495d5fc208f512bde5f34e654719996bba0322bf",
+  "reviewedAt": "2026-12-20T22:30:29.526Z",
+  "commit": "e974d4fc3705a1fc1b3e682bcebcdc0e5e43136b",
+  "digest": "dc5930d7cf70e87852968a659ab3b62e27f41f33c22df595ccf1639f01a1ded0",
   "pending": [
     "backend-ownership",
     "cinematic-clean",
