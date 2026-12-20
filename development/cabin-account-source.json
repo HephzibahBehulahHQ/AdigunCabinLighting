@@ -3,9 +3,9 @@
   "scope": "cabin-account-and-native-saving-private-off-v1",
   "reviewer": "/root",
   "decision": "approved",
-  "reviewedAt": "2026-12-20T22:49:42.416Z",
-  "commit": "da3ae91d8107bfcc7e46e8cc34baa7971205ac25",
-  "digest": "a5d12fc13bfca46d9098b365529f2fcf9b24c560accd6d3291974aa4490b0125",
+  "reviewedAt": "2026-12-20T23:21:07.667Z",
+  "commit": "bf04fe0920ff7857f3a043aa73bf5ab391b4d7e5",
+  "digest": "d0818075c80cf4ddea1242d416ab9fcbda3724502717b0e26f7e2280c0c7a90c",
   "pending": [
     "backend-ownership",
     "cinematic-clean",
@@ -21,5 +21,5 @@
     "responsive-accessibility-motion",
     "standalone-files-build"
   ],
-  "limits": "Account and native save increment with CI-only isolated mail workflow. Test run 50690380840 passed. All trusted CI required, no hosted identity, cloud, OS picker, privacy or hardware certification."
+  "limits": "CI-only native cabin, profile and isolated mailbox tests. Exact CI required. Private workspaces off. No hosted identity, cloud, picker, privacy or hardware certification."
 }
