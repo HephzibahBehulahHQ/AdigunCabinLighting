@@ -25,3 +25,7 @@ Source: `supabase/migrations/DRAFT_20261220_private_workspaces.sql` (retained by
 The isolated PostgreSQL/PGlite harness uses the actual product helper and migration source. It exercises two owners, forged ownership, anonymous/unverified/expired/revoked access, profile separation, insert/read/list/update/delete RPCs and stale revisions. Browser transport fixtures are synthetic and explicitly labelled; they do not prove hosted real-account mail or privacy acceptance.
 
 The full canonical release checklist, real two-account HTTP/mail acceptance, actual owner-operated file picker and complete deployment validation remain pending. No source approval from a prior frontend-only release applies to this increment. Deployment requires a fresh exact-source reviewed release record, full required CI and a clear publishing window.
+
+## Validation-only workflow
+
+`Account validation (no publication)` runs the complete native/unit/Worker/static/aircraft checks on pull requests, with contents-read permission only. It has no deployment job, protected environment, provider secret, publishing trigger or Wrangler command. Production still listens only to the existing `CI` workflow and retains the original exact-source approval plus trusted-main checks. Passing this independent validation does not authorize or trigger publication.

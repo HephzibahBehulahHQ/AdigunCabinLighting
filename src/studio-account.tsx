@@ -86,7 +86,7 @@ export function useStudioAccess() {
     cancelSessionCheck();resumableChallenge=null;
     const changed=currentWorkspaceScope().owner!==identity.id;
     activateVerifiedWorkspace(identity.id,consent);
-    if(changed)channel.current?.postMessage({type:"identity-changed"});
+    if(changed&&freshVerifiedSignIn)channel.current?.postMessage({type:"identity-changed"});
     setSessionEnded(false);
     deadlineRef.current = Date.now() + remainingMs;
     setSessionDeadline(deadlineRef.current);
