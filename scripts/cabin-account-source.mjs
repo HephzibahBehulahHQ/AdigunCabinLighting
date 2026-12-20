@@ -1,3 +1,5 @@
+import process from 'node:process';
+import console from 'node:console';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
