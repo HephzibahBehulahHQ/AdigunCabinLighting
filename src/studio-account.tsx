@@ -108,6 +108,7 @@ export function useStudioAccess() {
     if (!sessionDeadline) return;
     const timer = window.setTimeout(() => { if (deadlineRef.current !== sessionDeadline) return; revision.current++; deadlineRef.current = 0; setSessionDeadline(0);activateVerifiedWorkspace(null); setSessionEnded(true); setGuest('expired'); }, Math.max(0, sessionDeadline - Date.now()));
     let checking = false;
+    let effectCheck:AbortController|null=null;
     const recheck = async () => {
       if (checking) return;
       checking = true;
@@ -116,7 +117,7 @@ export function useStudioAccess() {
       const startedRevision = revision.current;
       try {
         const controller = new AbortController();
-        activeCheck.current = controller;
+        activeCheck.current = controller;effectCheck=controller;
         const result = await request({ step: 'session' }, controller.signal);
         if (startedRevision !== revision.current) return;
         if (result.step === 'signed-in') acceptSession(result.remainingMs,result.user);
@@ -127,7 +128,7 @@ export function useStudioAccess() {
     };
     window.addEventListener('focus', recheck);
     document.addEventListener('visibilitychange', recheck);
-    return () => { window.clearTimeout(timer); activeCheck.current?.abort(); activeCheck.current = null; window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
+    return () => { window.clearTimeout(timer); effectCheck?.abort();if(activeCheck.current===effectCheck)activeCheck.current=null; window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
   }, [sessionDeadline, acceptSession]);
   useEffect(()=>{
     const clear=()=>{cancelSessionCheck();resumableChallenge=null;deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null,null,true);setGuest('checking');document.body.classList.add('cabin-owner-check');};
@@ -142,7 +143,7 @@ export function useStudioAccess() {
       cancelSessionCheck();markLogout(true);deadlineRef.current=0;setSessionDeadline(0);activateVerifiedWorkspace(null);setSessionEnded(true);setGuest("expired");channel.current?.postMessage({type:"identity-changed"});
       const result = await request({ step: 'sign-out' });
       if (result.step !== 'signed-out') throw new Error('Could not sign out.');
-      revision.current++; deadlineRef.current = 0; setSessionDeadline(0);activateVerifiedWorkspace(null); setSessionEnded(true); setGuest('expired');
+      // Identity was cleared before the request. A late logout response must not clear a newer sign-in.
     }, locked: !signedIn && guest !== 'active',
     retryGuest: () => { revision.current++; setGuest('checking'); setRetry((count) => count + 1); },
   };
