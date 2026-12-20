@@ -59,6 +59,7 @@ test('selected landing language carries into core Studio panels without adding c
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/studio');
+  await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','', {timeout:15_000});
   const fixedPanels = ['.studio-topbar', '.studio-rail', '#cabin-view', '#timeline', '#scene-library', '#zone-inspector'];
   const englishBoxes = await Promise.all(fixedPanels.map((selector) => page.locator(selector).boundingBox()));
 
@@ -630,6 +631,7 @@ test('airline cabin meshes load in the locked Studio and respond to controls', a
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/studio');
+  await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','', {timeout:15_000});
   const fixedPanels = ['.studio-topbar', '.studio-rail', '#cabin-view', '#timeline', '#scene-library', '#zone-inspector'];
   const before = await Promise.all(fixedPanels.map((selector) => page.locator(selector).boundingBox()));
 

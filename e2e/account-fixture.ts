@@ -18,6 +18,7 @@ export const test = base.extend<{ accountFixture: void }>({
 // than accidentally exhausting the real four-minute guest trial mid-assertion.
 // The dedicated account suite still verifies actual guest expiry and locking.
 export async function signInStudio(page: Page) {
+  await expect(page.locator('main.studio-shell')).not.toHaveAttribute('inert','',{timeout:15000});
   await page.route('**/api/account', async (route) => {
     const body = route.request().postDataJSON() as { step: string; mode?: string; code?: string };
     if(body.step==='session'){await route.fulfill({json:{step:'signed-in',remainingMs:43200000,user:{id:'11111111-1111-4111-a111-111111111111',is_anonymous:false}}});
@@ -31,6 +32,7 @@ export async function signInStudio(page: Page) {
   });
   await page.getByRole('button', { name: 'CabinLighting account' }).click();
   const account = page.getByRole('dialog', { name: 'CabinLighting account' });
+  if(await account.getByRole('button',{name:'Sign out',exact:true}).isVisible()){await account.getByRole('button',{name:'Close',exact:true}).click();return;}
   await account.getByLabel('Email', { exact: true }).fill('designer@example.invalid');
   await account.getByLabel('Password', { exact: true }).fill('local-test-password');
   await account.getByRole('button', { name: 'Sign in', exact: true }).click();

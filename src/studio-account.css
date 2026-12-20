@@ -17,4 +17,8 @@
 @media (max-width: 360px) {
   .studio-topbar .top-save, .studio-topbar .top-export { display: none; }
 }
-body.cabin-owner-check .studio-shell,body.cabin-owner-check .cabin-account-backdrop{visibility:hidden;pointer-events:none}
+/* Conceal private work during verification while retaining a usable, generic account/sign-out control. */
+body.cabin-owner-check .studio-shell{visibility:hidden;pointer-events:none}
+body.cabin-owner-check .studio-topbar .top-actions>button[aria-haspopup="dialog"]{visibility:visible;pointer-events:auto}
+body.cabin-owner-check .studio-topbar .top-actions>button[aria-haspopup="dialog"] img,
+body.cabin-owner-check [data-private-profile]{visibility:hidden;pointer-events:none}

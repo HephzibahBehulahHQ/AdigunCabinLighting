@@ -29,3 +29,9 @@ The full canonical release checklist, real two-account HTTP/mail acceptance, act
 ## Validation-only workflow
 
 `Account validation (no publication)` runs the complete native/unit/Worker/static/aircraft checks on pull requests, with contents-read permission only. It has no deployment job, protected environment, provider secret, publishing trigger or Wrangler command. Production still listens only to the existing `CI` workflow and retains the original exact-source approval plus trusted-main checks. Passing this independent validation does not authorize or trigger publication.
+
+### Follow-up native validation corrections
+
+The first independent full validation found six genuine integration/test-boundary issues. The candidate now uses the verified-owner fixture for the native Qantas/model cases, reads actual recovery envelopes rather than assuming autosave creates named saved records, counts only session probes, and waits for verified Studio activation before collecting fixed-panel geometry. The translated browser-recovery badge stays on one line. During identity revalidation only the generic Account action is usable; private canvas, avatar and profile stay masked/inert, so users can sign out without exposing stale work. Initial unresolved guest access no longer constructs a redundant private 3D renderer.
+
+Local follow-up: lint, typecheck, production build,102 native unit tests and16 Worker protocol tests pass. Actual composed two-page A/B/recovery/file-picker-cancel and stale-session/new-sign-in cases pass using synthetic transport; restored-session request-count case also passes. The local four-locale geometry case timed out in software3D before reaching its layout comparison; it is not recorded as passed. Full native/graphics validation is rerun in the separate validation-only workflow before any release decision. Existing cinematic-only authorization and every normal publication gate remain untouched.

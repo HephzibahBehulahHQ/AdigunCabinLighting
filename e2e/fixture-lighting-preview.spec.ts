@@ -1,4 +1,4 @@
-import { expect, signInStudio, test, useStandardRendering } from './account-fixture';
+import { expect, signInStudio, authenticatedTest as test, useStandardRendering } from './account-fixture';
 import { mkdir } from 'node:fs/promises';
 import { makeDefaultZones, PRESETS } from '../src/scene-engine';
 
@@ -198,10 +198,10 @@ test('model-tied cabin fixture groups and combined moods render in the existing 
   // Re-seed local browser state between renders. This isolates one RGBW group
   // without driving dozens of per-channel UI events or changing the product UI.
   await page.waitForTimeout(500);
-  const { baseline, storageKey } = await page.evaluate(() => {
-    const projectId = localStorage.getItem('adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-active-project:v1') ?? 'default';
-    const storageKey = projectId === 'default' ? 'adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1' : `adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/adigun-cabin-studio:v1:${projectId}`;
-    return { baseline: JSON.parse(localStorage.getItem(storageKey) ?? '{}'), storageKey };
+  const { baseline, storageKey,projectId } = await page.evaluate(() => {
+    const storageKey='adiguncabinlighting/workspace-v2/user/11111111-1111-4111-a111-111111111111/recovery-v1';
+    const saved=JSON.parse(localStorage.getItem(storageKey)??'null');
+    return {baseline:saved.state,projectId:saved.projectId,storageKey};
   });
   const supportedFixtureCount = await page.locator('canvas.cabin-webgl-canvas').evaluate((element) => JSON.parse(element.dataset.supportedZoneIds ?? '[]').filter((id: string) => id.startsWith('fixture:')).length);
   expect(baseline.zones.filter((zone: { id: string }) => zone.id.startsWith('fixture:'))).toHaveLength(supportedFixtureCount);
@@ -216,7 +216,7 @@ test('model-tied cabin fixture groups and combined moods render in the existing 
     const target = isolated.zones.find((zone: { id: string }) => zone.id === zoneId);
     expect(target, `missing fixture group ${zoneId}`).toBeTruthy();
     target.rgbw = { r: values[0], g: values[1], b: values[2], w: values[3] };
-    await page.evaluate(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), { key: storageKey, state: isolated });
+    await page.evaluate(({ key, state,id }) => localStorage.setItem(key, JSON.stringify({projectId:id,state})), { key: storageKey, state: isolated,id:projectId });
     // Keep the bootstrap tab open so its pagehide persistence cannot overwrite the isolated preview state.
     const previewPage = await page.context().newPage();
     await previewPage.setViewportSize({ width: 1600, height: 1000 });
@@ -229,7 +229,7 @@ test('model-tied cabin fixture groups and combined moods render in the existing 
     await previewPage.close();
   }
 
-  await page.evaluate(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), { key: storageKey, state: baseline });
+  await page.evaluate(({ key, state,id }) => localStorage.setItem(key, JSON.stringify({projectId:id,state})), { key: storageKey, state: baseline,id:projectId });
   const previewPage = await page.context().newPage();
   await previewPage.setViewportSize({ width: 1600, height: 1000 });
   await previewPage.goto('/studio');

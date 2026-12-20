@@ -234,3 +234,6 @@
 .landing-footer-links a:hover,.landing-footer-links a:focus-visible{color:#22d3ee}
 .landing-footer-copyright{white-space:nowrap}
 @media(max-width:760px){.landing-footer{justify-content:flex-start;gap:12px 18px}.landing-footer-links{justify-content:flex-start;gap:8px 12px}.landing-footer-copyright{margin-left:auto}}
+
+/* Keep the recovery status on one line so translated labels do not resize the fixed canvas. */
+.local-badge{white-space:nowrap;max-width:160px;overflow:hidden;flex:none}
