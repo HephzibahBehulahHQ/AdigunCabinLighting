@@ -205,22 +205,22 @@ async function fixture(run,options={}){
 test('registered cookie restores across reload/reentry without starting or renewing guest lease',()=>fixture(async({durable,nonce,advance})=>{
  advance(60000);const response=await postSession({step:'guest',allowStart:true},durable);assert.deepEqual(await response.json(),{step:'signed-in',remainingMs:43140000,loginNonce:nonce,user:{id:'fixture-user',is_anonymous:false}});assert.equal(response.headers.get('Set-Cookie'),null);advance(60000);assert.deepEqual(await(await postSession({step:'session'},durable)).json(),{step:'signed-in',remainingMs:43080000,loginNonce:nonce,user:{id:'fixture-user',is_anonymous:false}});
 }));
-test('absolute server session expires and cannot be renewed by refresh or guest entry',()=>fixture(async({durable,nonce,advance,counts})=>{
+test('absolute server session expires and cannot be renewed by refresh or guest entry',()=>fixture(async({durable,advance,counts})=>{
  advance(43200000);const response=await postSession({step:'guest',allowStart:true},durable);assert.deepEqual(await response.json(),{step:'signed-out'});assert.match(response.headers.get('Set-Cookie'),/session=;.*Max-Age=0/);assert.deepEqual(counts(),{refreshes:0,rpcCalls:0});
 }));
 test('provider token refresh retains original absolute deadline and verifies exact native membership',()=>fixture(async({durable,nonce,advance,expireAccess,counts})=>{
  advance(3600000);expireAccess();const response=await postSession({step:'session'},durable);assert.deepEqual(await response.clone().json(),{step:'signed-in',remainingMs:39600000,loginNonce:nonce,user:{id:'fixture-user',is_anonymous:false}});assert.deepEqual(counts(),{refreshes:1,rpcCalls:2});assert.match(response.headers.get('Set-Cookie'),/Max-Age=39600;/);assert.ok(!JSON.stringify(await response.clone().json()).includes('access'));
 }));
-test('revoked product session fails closed without refreshing provider or creating a new trial',()=>fixture(async({durable,nonce,revoke,counts})=>{
+test('revoked product session fails closed without refreshing provider or creating a new trial',()=>fixture(async({durable,revoke,counts})=>{
  revoke();const response=await postSession({step:'guest',allowStart:true},durable);assert.deepEqual(await response.json(),{step:'signed-out'});assert.deepEqual(counts(),{refreshes:0,rpcCalls:1});
 }));
-test('tampered/wrong-key sessionCookies fail closed before provider requests',()=>fixture(async({durable,nonce,counts})=>{
+test('tampered/wrong-key sessionCookies fail closed before provider requests',()=>fixture(async({durable,counts})=>{
  const at=durable.indexOf('=')+1;const changed=durable.slice(0,at)+(durable[at]==='A'?'B':'A')+durable.slice(at+1);for(const c of[changed,durable]){const r=await postSession({step:'session'},c,c===durable?{ACCOUNT_SECRET:'other-product-key'}:{});assert.deepEqual(await r.json(),{step:'signed-out'});}assert.deepEqual(counts(),{refreshes:0,rpcCalls:0});
 }));
-test('provider outages preserve encrypted cookie but do not grant an unverified session',()=>fixture(async({durable,nonce})=>{
+test('provider outages preserve encrypted cookie but do not grant an unverified session',()=>fixture(async({durable})=>{
  const r=await postSession({step:'session'},durable);assert.equal(r.status,503);assert.equal(r.headers.get('Set-Cookie'),null);assert.deepEqual(await r.json(),{error:'account-unavailable'});
 },{unavailable:true}));
-test('refresh cannot switch the verified subject',()=>fixture(async({durable,nonce,expireAccess,counts})=>{expireAccess();assert.deepEqual(await(await postSession({step:'session'},durable)).json(),{step:'signed-out'});assert.deepEqual(counts(),{refreshes:1,rpcCalls:1});},{swapSubject:true}));
+test('refresh cannot switch the verified subject',()=>fixture(async({durable,expireAccess,counts})=>{expireAccess();assert.deepEqual(await(await postSession({step:'session'},durable)).json(),{step:'signed-out'});assert.deepEqual(counts(),{refreshes:1,rpcCalls:1});},{swapSubject:true}));
 test('session probe never creates a guest or contacts the provider without a durable cookie',async()=>{const f=mock.method(globalThis,'fetch',()=>{throw Error('Unexpected provider request');});try{const r=await postSession({step:'session'});assert.deepEqual(await r.json(),{step:'signed-out'});assert.equal(r.headers.get('Set-Cookie'),null);}finally{f.mock.restore();}});
 
 test('product sign-out clears only its durable browser cookie without provider-wide logout or guest renewal',async()=>{
