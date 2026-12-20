@@ -1,3 +1,5 @@
+import {makeDefaultZones,PRESETS} from '../../src/scene-engine.ts';
+import {DEFAULT_CABIN_CONFIG} from '../../src/cabin-config.ts';
 import console from 'node:console';
 const {Request,fetch}=globalThis;
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
@@ -82,16 +84,24 @@ assert.equal((await session()).step,'signed-out');
 const owner=(await authenticate(a,'sign-in')).user.id;
 assert.ok(owner);
 assert.equal((await session()).user.id,owner);
-const document={kind:'AdigunCabinLightingProject',schemaVersion:1,projectId:randomUUID(),state:{projectName:'Test cabin'}};
+const profile={displayName:'Cabin author',avatar:''};
+assert.equal((await workspace(owner,{operation:'profile-save',...profile})).saved,true);
+const document=JSON.parse(JSON.stringify({
+  kind:'AdigunCabinLightingProject',schemaVersion:1,projectId:randomUUID(),
+  state:{projectName:'Test cabin',zones:makeDefaultZones(),scenes:PRESETS,activeSceneId:PRESETS[0].id,
+    selectedZoneId:'ceiling',intensity:72,cabinConfig:DEFAULT_CABIN_CONFIG,aircraftMeshId:'g650er'}
+}));
 const row=await workspace(owner,{operation:'project-save',document});
 assert.ok(row.id);
 document.state.projectName='Renamed cabin';
+document.state.intensity=48;
 const updated=await workspace(owner,{operation:'project-save',document,id:row.id,revision:row.revision});
 assert.equal(updated.revision,row.revision+1);
 await logout();
 await authenticate(b,'register');
 const other=(await authenticate(b,'sign-in')).user.id;
 assert.ok(other&&owner!==other);
+assert.deepEqual(await workspace(other,{operation:'profile-read'}),{displayName:'',avatar:''});
 assert.deepEqual(await workspace(other,{operation:'project-list'}),[]);
 assert.equal(await workspace(other,{operation:'project-read',id:row.id}),null);
 await logout();
@@ -99,7 +109,8 @@ a.password=randomUUID();
 await authenticate(a,'reset-password');
 assert.equal((await session()).step,'signed-out');
 assert.equal((await authenticate(a,'sign-in')).user.id,owner);
+assert.deepEqual(await workspace(owner,{operation:'profile-read'}),profile);
 assert.deepEqual((await workspace(owner,{operation:'project-read',id:row.id})).document,document);
 await logout();
 assert.equal(seen.size,6);
-console.log('PASS local CabinLighting mail, recovery, A/B/A ownership and saved document');
+console.log('PASS local CabinLighting mail, recovery, A/B/A ownership and native cabin + profile');
