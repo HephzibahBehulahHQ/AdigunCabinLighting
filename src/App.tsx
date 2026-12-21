@@ -1244,6 +1244,7 @@ function Studio({ blocked, onAccount,workspace,visual,onVisual,checkingIdentity,
       writeProject(projectId, projectName, currentProjectState(),workspace);
       const nextId = crypto.randomUUID();
       writeProject(nextId, scenario.projectName, nextState,workspace);
+      setCloudProject(null); setSaveStatus('');
       setProjectId(nextId); setProjectName(scenario.projectName); setZones(importedZones);
       setScenes(scenario.scenes.map(copy)); setIntensity(scenario.masterIntensity);
       setActiveSceneId(scenario.activeSceneId); setSelected('ceiling');

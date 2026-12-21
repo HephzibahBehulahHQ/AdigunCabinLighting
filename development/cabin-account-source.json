@@ -3,9 +3,9 @@
   "scope": "cabin-account-and-native-saving-private-off-v1",
   "reviewer": "/root",
   "decision": "approved",
-  "reviewedAt": "2026-12-20T23:59:35.869Z",
-  "commit": "88a12b66b19334f68c857f416cf613b293f16c57",
-  "digest": "8126a6426cb8fb38cfb1f761b0b6d61dba496e2f278acbd204b49860eb205ba3",
+  "reviewedAt": "2026-12-21T01:31:07.879Z",
+  "commit": "9b92f0654399b21a4c2632051e9e7a8402d9da45",
+  "digest": "d5564e3c9c45459cd0eddb297d5c9784fd4b57a0bcafcebdbd320b24db608f27",
   "pending": [
     "backend-ownership",
     "cinematic-clean",
@@ -21,5 +21,5 @@
     "responsive-accessibility-motion",
     "standalone-files-build"
   ],
-  "limits": "CI-only native cabin, profile, two-tab transition and isolated mailbox tests. Exact CI required. Private workspaces off. No hosted identity, cloud, picker, privacy or hardware certification."
+  "limits": "Scenario import target reset only. Verified failing original and two passing native Chromium runs with synthetic account transport. Full CI required. Private workspaces off. No hosted account, privacy, picker or hardware certification."
 }
