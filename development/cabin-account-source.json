@@ -3,9 +3,9 @@
   "scope": "cabin-account-and-native-saving-private-off-v1",
   "reviewer": "/root",
   "decision": "approved",
-  "reviewedAt": "2026-12-20T22:30:29.526Z",
-  "commit": "e974d4fc3705a1fc1b3e682bcebcdc0e5e43136b",
-  "digest": "dc5930d7cf70e87852968a659ab3b62e27f41f33c22df595ccf1639f01a1ded0",
+  "reviewedAt": "2026-12-20T23:59:35.869Z",
+  "commit": "88a12b66b19334f68c857f416cf613b293f16c57",
+  "digest": "8126a6426cb8fb38cfb1f761b0b6d61dba496e2f278acbd204b49860eb205ba3",
   "pending": [
     "backend-ownership",
     "cinematic-clean",
@@ -21,5 +21,5 @@
     "responsive-accessibility-motion",
     "standalone-files-build"
   ],
-  "limits": "PR 119 account and native save source only. Requires all trusted CI. No hosted identity, cloud, OS picker, privacy or hardware certification."
+  "limits": "CI-only native cabin, profile, two-tab transition and isolated mailbox tests. Exact CI required. Private workspaces off. No hosted identity, cloud, picker, privacy or hardware certification."
 }
