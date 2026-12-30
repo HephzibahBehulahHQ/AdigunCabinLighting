@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "AdigunCabinLighting",
+  "short_name": "CabinLight",
+  "description": "Design and simulate RGBW cabin lighting scenes with AdigunCabinLighting Studio.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#08101C",
+  "theme_color": "#08101C",
+  "icons": [
+    {
+      "src": "./app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
