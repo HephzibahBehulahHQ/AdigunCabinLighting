@@ -9,8 +9,8 @@
     "development/aircraft-scene-verification.json",
     "development/cinematic-checkpoint.md"
   ],
-  "scope": "Only this exact public homepage SEO/PWA metadata, manifest, icons, and static response-header increment. Existing Studio, cinematic media, account/backend/privacy, and hardware behavior are unchanged. All thirteen canonical product acceptance gates remain pending.",
-  "sourceDigest": "da81a6f738dcd060fd867bc6284f90f2fbba8b83f13f4bda0599307a64590c0f",
+  "scope": "Only this exact public homepage SEO/PWA metadata, sitemap, robots Sitemap directive, manifest, icons, and static response-header increment. Existing Studio, cinematic media, account/backend/privacy, and hardware behavior are unchanged. All thirteen canonical product acceptance gates remain pending.",
+  "sourceDigest": "b6cce741b34eb2561272a7982540e08673f764195a4a0316b57bcd2bf8e7d7a4",
   "files": [
     ".github/workflows/account-validation.yml",
     ".github/workflows/ci.yml",
@@ -123,7 +123,6 @@
     "cloudflare/index.mjs",
     "deploy/systemd/adigun-cabin-gateway.service",
     "development/aircraft-scene-verification.json",
-    "development/cabin-account-source.json",
     "development/cinematic-checkpoint.md",
     "development/cinematic-native-evidence.json",
     "development/native-capture/provenance.json",
@@ -238,6 +237,8 @@
     "public/assets/media/cabin-native-studio.mp4",
     "public/assets/media/cabin-native-studio.webm",
     "public/manifest.webmanifest",
+    "public/robots.txt",
+    "public/sitemap.xml",
     "scripts/cabin-account-source.mjs",
     "scripts/cabin-account-source.test.mjs",
     "scripts/capture-native-aircraft-tour.mjs",
