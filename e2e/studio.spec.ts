@@ -691,6 +691,7 @@ test('3D camera presets change angle inside the existing cabin viewer without mo
 test('Studio menus open without moving the canvas and close with Escape', async ({ page }) => {
   await page.goto('/studio');
   const canvas = page.locator('#cabin-view');
+  await expect(canvas).toBeVisible();
   const before = await canvas.boundingBox();
   await page.getByRole('button', { name: 'More studio actions' }).click();
   await expect(page.getByRole('menuitem', { name: /Export scene JSON/ })).toBeVisible();
